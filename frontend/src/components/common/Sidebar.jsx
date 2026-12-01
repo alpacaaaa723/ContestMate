@@ -5,6 +5,7 @@ import {
   Compass, 
   Calendar, 
   Bookmark, 
+  CheckCircle2,
   Bell, 
   Sliders, 
   Trophy,
@@ -17,6 +18,7 @@ const navItems = [
   { path: '/contests', label: '공모전 탐색', icon: Compass },
   { path: '/calendar', label: '마감 캘린더', icon: Calendar },
   { path: '/bookmarks', label: '북마크', icon: Bookmark },
+  { path: '/applications', label: '접수 완료', icon: CheckCircle2 },
   { path: '/notifications', label: '알림 이력', icon: Bell },
   { path: '/preferences', label: '맞춤 설정', icon: Sliders },
 ];

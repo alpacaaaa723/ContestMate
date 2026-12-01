@@ -6,6 +6,7 @@ import DashboardPage from './pages/DashboardPage';
 import ContestListPage from './pages/ContestListPage';
 import CalendarPage from './pages/CalendarPage';
 import BookmarksPage from './pages/BookmarksPage';
+import ApplicationsPage from './pages/ApplicationsPage';
 import PreferencesPage from './pages/PreferencesPage';
 import NotificationsPage from './pages/NotificationsPage';
 import InstallPrompt from './components/common/InstallPrompt';
@@ -44,6 +45,7 @@ function App() {
             <Route path="/contests" element={<ContestListPage />} />
             <Route path="/calendar" element={<CalendarPage />} />
             <Route path="/bookmarks" element={<BookmarksPage />} />
+            <Route path="/applications" element={<ApplicationsPage />} />
             <Route path="/preferences" element={<PreferencesPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />
           </Routes>

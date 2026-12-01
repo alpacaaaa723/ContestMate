@@ -44,6 +44,7 @@ class LocalDataStore:
     def __init__(self):
         self.contests: Dict[str, Dict[str, Any]] = {}
         self.bookmarks: List[Dict[str, Any]] = []
+        self.applications: List[Dict[str, Any]] = []
         self.user_preferences: Dict[str, Dict[str, Any]] = {
             "demo_user": {
                 "id": "pref_demo_001",

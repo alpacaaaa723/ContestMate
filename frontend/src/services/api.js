@@ -38,6 +38,37 @@ const saveLocalBookmarks = (bookmarks) => {
   }
 };
 
+const getLocalApplications = () => {
+  try {
+    const raw = localStorage.getItem('contestmate_applications');
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+const saveLocalApplications = (appsMap) => {
+  try {
+    localStorage.setItem('contestmate_applications', JSON.stringify(appsMap || {}));
+  } catch (e) {
+    console.error('Failed to save applications to localStorage:', e);
+  }
+};
+
+const enrichContestWithUserState = (c, bookmarks, appsMap) => {
+  const cid = String(c.id);
+  const appRecord = appsMap[cid];
+  return {
+    ...c,
+    is_bookmarked: bookmarks.includes(cid),
+    is_applied: Boolean(appRecord),
+    applied_at: appRecord?.applied_at || null,
+    application_memo: appRecord?.memo || '',
+  };
+};
+
 const getLocalPreferences = () => {
   try {
     const saved = localStorage.getItem('contestmate_preferences');
@@ -79,14 +110,12 @@ const isValidJsonResponse = (res) => {
 export const contestApi = {
   getContests: async (params = {}) => {
     const bookmarks = getLocalBookmarks();
+    const appsMap = getLocalApplications();
     try {
       const res = await api.get('/contests', { params });
       if (isValidJsonResponse(res)) {
         if (Array.isArray(res.data?.items)) {
-          res.data.items = res.data.items.map(c => ({
-            ...c,
-            is_bookmarked: bookmarks.includes(String(c.id))
-          }));
+          res.data.items = res.data.items.map(c => enrichContestWithUserState(c, bookmarks, appsMap));
         }
         return res.data;
       }
@@ -130,10 +159,7 @@ export const contestApi = {
       });
     }
 
-    const enriched = items.map(c => ({
-      ...c,
-      is_bookmarked: bookmarks.includes(String(c.id))
-    }));
+    const enriched = items.map(c => enrichContestWithUserState(c, bookmarks, appsMap));
 
     // 페이지네이션 슬라이스
     const page = Math.max(1, Number(params.page) || 1);
@@ -152,13 +178,11 @@ export const contestApi = {
 
   getRecommended: async (limit = 6) => {
     const bookmarks = getLocalBookmarks();
+    const appsMap = getLocalApplications();
     try {
       const res = await api.get('/contests/recommended', { params: { limit } });
       if (isValidJsonResponse(res) && Array.isArray(res.data)) {
-        return res.data.map(c => ({
-          ...c,
-          is_bookmarked: bookmarks.includes(String(c.id))
-        }));
+        return res.data.map(c => enrichContestWithUserState(c, bookmarks, appsMap));
       }
     } catch (e) {
       console.warn('[ContestMate] Backend API unavailable, using fallback recommended:', e.message);
@@ -174,29 +198,21 @@ export const contestApi = {
     });
 
     const pool = matched.length > 0 ? matched : items;
-    return pool.slice(0, limit).map(c => ({
-      ...c,
-      is_bookmarked: bookmarks.includes(String(c.id))
-    }));
+    return pool.slice(0, limit).map(c => enrichContestWithUserState(c, bookmarks, appsMap));
   },
 
   getContestDetail: async (id) => {
     const bookmarks = getLocalBookmarks();
+    const appsMap = getLocalApplications();
     try {
       const res = await api.get(`/contests/${id}`);
       if (isValidJsonResponse(res)) {
-        return {
-          ...res.data,
-          is_bookmarked: bookmarks.includes(String(res.data.id))
-        };
+        return enrichContestWithUserState(res.data, bookmarks, appsMap);
       }
     } catch {}
     const items = getLocalContests();
     const found = items.find(c => String(c.id) === String(id)) || items[0];
-    return {
-      ...found,
-      is_bookmarked: bookmarks.includes(String(found?.id))
-    };
+    return found ? enrichContestWithUserState(found, bookmarks, appsMap) : found;
   },
 };
 
@@ -276,15 +292,14 @@ export const calendarApi = {
 export const bookmarkApi = {
   getBookmarks: async () => {
     const localBookmarks = getLocalBookmarks();
+    const appsMap = getLocalApplications();
     try {
       const res = await api.get('/bookmarks');
       if (isValidJsonResponse(res) && Array.isArray(res.data)) {
         // Backend items normalization: could be { id, contest } or contest object
         const serverBookmarks = res.data.map(item => {
-          if (item && item.contest && item.contest.title) {
-            return { ...item.contest, is_bookmarked: true };
-          }
-          return { ...item, is_bookmarked: true };
+          const base = (item && item.contest && item.contest.title) ? item.contest : item;
+          return enrichContestWithUserState({ ...base, is_bookmarked: true }, [String(base.id)], appsMap);
         });
 
         // Merge any local bookmarked IDs that server might not have yet
@@ -292,7 +307,7 @@ export const bookmarkApi = {
         const allLocal = getLocalContests();
         const extraFromLocal = allLocal
           .filter(c => localBookmarks.includes(String(c.id)) && !serverIds.has(String(c.id)))
-          .map(c => ({ ...c, is_bookmarked: true }));
+          .map(c => enrichContestWithUserState(c, localBookmarks, appsMap));
 
         const merged = [...serverBookmarks, ...extraFromLocal];
         saveLocalBookmarks(merged.map(c => String(c.id)));
@@ -306,10 +321,7 @@ export const bookmarkApi = {
     const allItems = getLocalContests();
     return allItems
       .filter(c => localBookmarks.includes(String(c.id)))
-      .map(c => ({
-        ...c,
-        is_bookmarked: true
-      }));
+      .map(c => enrichContestWithUserState(c, localBookmarks, appsMap));
   },
 
   addBookmark: async (contestId) => {
@@ -333,6 +345,104 @@ export const bookmarkApi = {
       await api.delete(`/bookmarks/${contestId}`);
     } catch {}
     return { status: 'success', is_bookmarked: false };
+  },
+};
+
+export const applicationApi = {
+  getApplications: async () => {
+    const localApps = getLocalApplications();
+    const localBookmarks = getLocalBookmarks();
+    try {
+      const res = await api.get('/applications');
+      if (isValidJsonResponse(res) && Array.isArray(res.data)) {
+        const serverApps = res.data
+          .map(item => {
+            const base = (item && item.contest && item.contest.title) ? item.contest : item;
+            if (!base || !base.id) return null;
+            const cid = String(base.id);
+            const appInfo = {
+              contest_id: cid,
+              status: item.status || 'applied',
+              applied_at: item.applied_at || localApps[cid]?.applied_at || new Date().toISOString(),
+              memo: item.memo ?? localApps[cid]?.memo ?? '',
+            };
+            localApps[cid] = appInfo;
+            return {
+              ...base,
+              is_bookmarked: localBookmarks.includes(cid),
+              is_applied: true,
+              applied_at: appInfo.applied_at,
+              application_memo: appInfo.memo,
+            };
+          })
+          .filter(Boolean);
+
+        const serverIds = new Set(serverApps.map(c => String(c.id)));
+        const allLocal = getLocalContests();
+        const extraFromLocal = allLocal
+          .filter(c => localApps[String(c.id)] && !serverIds.has(String(c.id)))
+          .map(c => enrichContestWithUserState(c, localBookmarks, localApps));
+
+        saveLocalApplications(localApps);
+        return [...serverApps, ...extraFromLocal].sort(
+          (a, b) => new Date(b.applied_at || 0) - new Date(a.applied_at || 0)
+        );
+      }
+    } catch (e) {
+      console.warn('[ContestMate] Backend application API unavailable, using local applications:', e.message);
+    }
+
+    const allItems = getLocalContests();
+    return allItems
+      .filter(c => Boolean(localApps[String(c.id)]))
+      .map(c => enrichContestWithUserState(c, localBookmarks, localApps))
+      .sort((a, b) => new Date(b.applied_at || 0) - new Date(a.applied_at || 0));
+  },
+
+  addApplication: async (contestId, memo = '') => {
+    const cId = String(contestId);
+    const apps = getLocalApplications();
+    const existing = apps[cId];
+    const appliedAt = existing?.applied_at || new Date().toISOString();
+    apps[cId] = {
+      contest_id: cId,
+      status: 'applied',
+      applied_at: appliedAt,
+      memo: memo || existing?.memo || '',
+    };
+    saveLocalApplications(apps);
+    try {
+      await api.post(`/applications/${contestId}`, { memo: apps[cId].memo });
+    } catch {}
+    return { status: 'success', is_applied: true, applied_at: appliedAt, memo: apps[cId].memo };
+  },
+
+  updateMemo: async (contestId, memo) => {
+    const cId = String(contestId);
+    const apps = getLocalApplications();
+    const appliedAt = apps[cId]?.applied_at || new Date().toISOString();
+    apps[cId] = {
+      contest_id: cId,
+      status: 'applied',
+      applied_at: appliedAt,
+      memo: memo || '',
+    };
+    saveLocalApplications(apps);
+    try {
+      await api.patch(`/applications/${contestId}`, { memo: memo || '' });
+    } catch {}
+    return { status: 'success', memo: memo || '' };
+  },
+
+  removeApplication: async (contestId) => {
+    const cId = String(contestId);
+    const apps = getLocalApplications();
+    delete apps[cId];
+    saveLocalApplications(apps);
+    try {
+      await api.delete(`/applications/${contestId}`);
+    } catch {}
+    return { status: 'success', is_applied: false };
   },
 };
 

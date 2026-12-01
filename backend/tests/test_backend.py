@@ -90,3 +90,28 @@ def test_admin_collector_status():
     data = res.json()
     assert "total_contests" in data
     assert "collectors" in data
+
+
+def test_applications_flow():
+    list_res = client.get("/api/contests")
+    contest_id = list_res.json()["items"][0]["id"]
+
+    # 1. 접수 완료 추가 (메모 포함)
+    add_res = client.post(f"/api/applications/{contest_id}", json={"memo": "팀 알파카 제출 완료"})
+    assert add_res.status_code == 200
+    assert add_res.json()["application"]["memo"] == "팀 알파카 제출 완료"
+
+    # 2. 접수 완료 목록 조회
+    apps_res = client.get("/api/applications")
+    assert apps_res.status_code == 200
+    assert any(a["contest_id"] == contest_id for a in apps_res.json())
+
+    # 3. 메모 수정
+    patch_res = client.patch(f"/api/applications/{contest_id}", json={"memo": "최종 PDF 수정 제출"})
+    assert patch_res.status_code == 200
+    assert patch_res.json()["application"]["memo"] == "최종 PDF 수정 제출"
+
+    # 4. 접수 완료 해제
+    del_res = client.delete(f"/api/applications/{contest_id}")
+    assert del_res.status_code == 200
+    assert del_res.json()["removed"] is True

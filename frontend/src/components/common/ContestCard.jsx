@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Bookmark, ExternalLink, Calendar, Building, Sparkles } from 'lucide-react';
+import { Bookmark, ExternalLink, Calendar, Building, Sparkles, CheckCircle2 } from 'lucide-react';
 import DDayBadge from './DDayBadge';
-import { bookmarkApi } from '../../services/api';
+import { bookmarkApi, applicationApi } from '../../services/api';
 
 const getSourceColor = (source) => {
   switch (source) {
@@ -12,13 +12,19 @@ const getSourceColor = (source) => {
   }
 };
 
-const ContestCard = ({ contest, onSelect, onBookmarkChanged }) => {
+const ContestCard = ({ contest, onSelect, onBookmarkChanged, onApplicationChanged }) => {
   const [isBookmarked, setIsBookmarked] = useState(Boolean(contest.is_bookmarked));
+  const [isApplied, setIsApplied] = useState(Boolean(contest.is_applied));
   const [loading, setLoading] = useState(false);
+  const [appLoading, setAppLoading] = useState(false);
 
   useEffect(() => {
     setIsBookmarked(Boolean(contest.is_bookmarked));
   }, [contest.is_bookmarked, contest.id]);
+
+  useEffect(() => {
+    setIsApplied(Boolean(contest.is_applied));
+  }, [contest.is_applied, contest.id]);
 
   const toggleBookmark = async (e) => {
     e.stopPropagation();
@@ -41,14 +47,39 @@ const ContestCard = ({ contest, onSelect, onBookmarkChanged }) => {
     }
   };
 
+  const toggleApplied = async (e) => {
+    e.stopPropagation();
+    if (appLoading) return;
+    try {
+      setAppLoading(true);
+      if (isApplied) {
+        await applicationApi.removeApplication(contest.id);
+        setIsApplied(false);
+        if (onApplicationChanged) onApplicationChanged(contest.id, false);
+      } else {
+        await applicationApi.addApplication(contest.id);
+        setIsApplied(true);
+        if (onApplicationChanged) onApplicationChanged(contest.id, true);
+      }
+    } catch (err) {
+      alert('접수 상태 변경 실패: ' + err.message);
+    } finally {
+      setAppLoading(false);
+    }
+  };
+
   return (
     <div 
       onClick={() => onSelect && onSelect(contest)}
-      className="bg-white rounded-2xl border border-slate-200/80 p-5 hover:shadow-lg hover:border-blue-300 transition-all cursor-pointer flex flex-col justify-between group relative"
+      className={`bg-white rounded-2xl border p-5 hover:shadow-lg transition-all cursor-pointer flex flex-col justify-between group relative ${
+        isApplied
+          ? 'border-emerald-300/90 hover:border-emerald-400 bg-emerald-50/10'
+          : 'border-slate-200/80 hover:border-blue-300'
+      }`}
     >
       <div>
         {/* Header Tags */}
-        <div className="flex items-center justify-between gap-2 mb-3">
+        <div className="flex items-start justify-between gap-2 mb-3">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${getSourceColor(contest.source)}`}>
               {contest.source}
@@ -57,21 +88,42 @@ const ContestCard = ({ contest, onSelect, onBookmarkChanged }) => {
               {contest.category}
             </span>
             <DDayBadge dday={contest.dday} />
+            {isApplied && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 border border-emerald-200">
+                <CheckCircle2 className="w-3 h-3" />
+                접수완료
+              </span>
+            )}
           </div>
 
-          {/* Bookmark Button */}
-          <button
-            onClick={toggleBookmark}
-            disabled={loading}
-            className={`p-1.5 rounded-lg border transition-all ${
-              isBookmarked
-                ? 'bg-amber-50 border-amber-300 text-amber-500 fill-amber-500 shadow-sm'
-                : 'border-slate-200 text-slate-400 hover:text-slate-600 hover:bg-slate-50'
-            }`}
-            title={isBookmarked ? '북마크 해제' : '북마크 저장'}
-          >
-            <Bookmark className={`w-4 h-4 ${isBookmarked ? 'fill-current' : ''}`} />
-          </button>
+          {/* Action Buttons: Applied & Bookmark */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              onClick={toggleApplied}
+              disabled={appLoading}
+              className={`p-1.5 rounded-lg border transition-all ${
+                isApplied
+                  ? 'bg-emerald-50 border-emerald-300 text-emerald-600 shadow-sm'
+                  : 'border-slate-200 text-slate-400 hover:text-emerald-600 hover:border-emerald-200 hover:bg-emerald-50/50'
+              }`}
+              title={isApplied ? '접수 완료 해제' : '신청/접수 완료 표시'}
+            >
+              <CheckCircle2 className={`w-4 h-4 ${isApplied ? 'fill-emerald-100' : ''}`} />
+            </button>
+
+            <button
+              onClick={toggleBookmark}
+              disabled={loading}
+              className={`p-1.5 rounded-lg border transition-all ${
+                isBookmarked
+                  ? 'bg-amber-50 border-amber-300 text-amber-500 fill-amber-500 shadow-sm'
+                  : 'border-slate-200 text-slate-400 hover:text-slate-600 hover:bg-slate-50'
+              }`}
+              title={isBookmarked ? '북마크 해제' : '북마크 저장'}
+            >
+              <Bookmark className={`w-4 h-4 ${isBookmarked ? 'fill-current' : ''}`} />
+            </button>
+          </div>
         </div>
 
         {/* Title */}

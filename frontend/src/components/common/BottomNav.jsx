@@ -1,13 +1,13 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Compass, Calendar, Bookmark, Sliders } from 'lucide-react';
+import { LayoutDashboard, Compass, Calendar, Bookmark, CheckCircle2 } from 'lucide-react';
 
 const navItems = [
   { path: '/', label: '홈', icon: LayoutDashboard },
   { path: '/contests', label: '탐색', icon: Compass },
   { path: '/calendar', label: '캘린더', icon: Calendar },
   { path: '/bookmarks', label: '북마크', icon: Bookmark },
-  { path: '/preferences', label: '설정', icon: Sliders },
+  { path: '/applications', label: '접수완료', icon: CheckCircle2 },
 ];
 
 export default function BottomNav() {
