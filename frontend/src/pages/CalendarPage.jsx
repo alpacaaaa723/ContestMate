@@ -13,20 +13,12 @@ import {
   X,
   ExternalLink
 } from 'lucide-react';
-import { calendarApi, contestApi } from '../services/api';
+import { useSearchParams } from 'react-router-dom';
+import { calendarApi, contestApi, CATEGORIES } from '../services/api';
 import ContestDetailModal from '../components/common/ContestDetailModal';
 import DDayBadge from '../components/common/DDayBadge';
 
-const categories = [
-  '전체 분야',
-  'IT / 개발',
-  'AI / 인공지능',
-  '기획 / 아이디어',
-  '디자인',
-  '마케팅',
-  '영상 / 콘텐츠',
-  '창업'
-];
+const categories = ['전체 분야', ...CATEGORIES];
 
 const CalendarPage = () => {
   const calendarRef = useRef(null);
@@ -34,7 +26,8 @@ const CalendarPage = () => {
   const [loading, setLoading] = useState(false);
 
   // Filters
-  const [filterType, setFilterType] = useState('all'); // all | bookmark | urgent | recommended
+  const [searchParams] = useSearchParams();
+  const [filterType, setFilterType] = useState(searchParams.get('filter') === 'bookmark' ? 'bookmark' : 'all'); // all | bookmark | urgent
   const [selectedCategory, setSelectedCategory] = useState('전체 분야');
 
   // Selected Date Modal for clicking a specific calendar date cell
@@ -78,7 +71,7 @@ const CalendarPage = () => {
       const props = info.event.extendedProps || {};
       setSelectedContest({
         id: contestId,
-        title: info.event.title.replace(/^\[.*?\]\s*/, ''),
+        title: info.event.title.replace(/^[✓★]\s*/, ''),
         organizer: props.organizer,
         category: props.category,
         target_type: props.target_type,
@@ -174,19 +167,22 @@ const CalendarPage = () => {
         <div className="flex flex-wrap items-center gap-3 pt-3 text-[11px] text-slate-500 font-medium">
           <span className="font-bold text-slate-700">D-day 구분:</span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-red-600 animate-pulse"></span> 오늘 마감 (D-Day)
+            <span className="w-2.5 h-2.5 rounded-full bg-red-500"></span> D-1 이내
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-rose-500"></span> D-1 ~ D-2 (강조)
+            <span className="w-2.5 h-2.5 rounded-full bg-orange-500"></span> D-2 ~ D-3
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span> D-3 ~ D-6 (주의)
+            <span className="w-2.5 h-2.5 rounded-full bg-yellow-500"></span> D-4 ~ D-7
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-blue-500"></span> D-7 이상 (일반)
+            <span className="w-2.5 h-2.5 rounded-full bg-blue-500"></span> D-8 이상
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-slate-400"></span> 마감 완료
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> 접수 완료(✓) · ★ 북마크
           </span>
         </div>
       </div>
@@ -271,10 +267,10 @@ const CalendarPage = () => {
                         <DDayBadge dday={props.dday} />
                       </div>
                       <h4 className="font-bold text-slate-900 text-sm mb-1 leading-snug">
-                        {evt.title.replace(/^\[.*?\]\s*/, '')}
+                        {evt.title}
                       </h4>
                       <p className="text-xs text-slate-500 truncate">
-                        주최: {props.organizer}
+                        주최: {props.organizer || '원문 확인'}
                       </p>
                     </div>
                   );
@@ -304,6 +300,7 @@ const CalendarPage = () => {
         isOpen={!!selectedContest}
         onClose={() => setSelectedContest(null)}
         onBookmarkChanged={fetchEvents}
+        onApplicationChanged={fetchEvents}
       />
     </div>
   );

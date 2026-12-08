@@ -6,7 +6,6 @@ import {
   Calendar, 
   Bookmark, 
   CheckCircle2,
-  Bell, 
   Sliders, 
   Trophy,
   Download,
@@ -19,7 +18,6 @@ const navItems = [
   { path: '/calendar', label: '마감 캘린더', icon: Calendar },
   { path: '/bookmarks', label: '북마크', icon: Bookmark },
   { path: '/applications', label: '접수 완료', icon: CheckCircle2 },
-  { path: '/notifications', label: '알림 이력', icon: Bell },
   { path: '/preferences', label: '맞춤 설정', icon: Sliders },
 ];
 
@@ -62,7 +60,7 @@ const Sidebar = ({ isMobile = false, onClose }) => {
             </div>
             <div>
               <h1 className="font-extrabold text-lg tracking-tight text-slate-900">ContestMate</h1>
-              <p className="text-[11px] text-slate-400 font-medium -mt-1">맞춤 공모전 캘린더</p>
+              <p className="text-[11px] text-slate-400 font-medium -mt-1">공모전 모아보기 · 마감 관리</p>
             </div>
           </div>
           {isMobile && onClose && (
@@ -114,12 +112,9 @@ const Sidebar = ({ isMobile = false, onClose }) => {
         )}
 
         <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/60">
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 mb-1">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            수집 엔진 정상 동작 중
-          </div>
+          <div className="text-xs font-semibold text-slate-700 mb-1">매일 자동 수집</div>
           <p className="text-[11px] text-slate-500 leading-relaxed">
-            위비티, 링커리어, 캠퍼스픽, 올콘, 데브이벤트, 콘테스트코리아 등 470+ 실시간
+            씽굿 · 콘테스트코리아 · 씽유 · 올콘 · 링커리어 · 위비티 · 캠퍼스픽 · 데브이벤트
           </p>
         </div>
       </div>

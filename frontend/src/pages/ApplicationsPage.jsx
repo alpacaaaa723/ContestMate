@@ -230,7 +230,7 @@ const ApplicationsPage = () => {
                   </div>
                   <div className="flex items-center gap-1">
                     <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                    <span>마감: {contest.end_date}</span>
+                    <span>마감: {contest.end_date || '미확인'}</span>
                   </div>
                   <div className="flex items-center gap-1 text-emerald-600 font-semibold">
                     <Clock className="w-3.5 h-3.5" />
@@ -259,9 +259,9 @@ const ApplicationsPage = () => {
                 </div>
 
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-400 font-medium">{contest.source}</span>
+                  <span className="text-slate-400 font-medium">{contest.sources?.map((x) => x.name).join(' · ') || contest.source}</span>
                   <a
-                    href={contest.source_url}
+                    href={contest.sources?.[0]?.url || contest.source_url}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:text-blue-800"

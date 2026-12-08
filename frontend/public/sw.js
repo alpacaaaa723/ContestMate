@@ -1,5 +1,6 @@
 // ContestMate Service Worker - PWA Support
-const CACHE_NAME = 'contestmate-cache-v1';
+// v2: 공모전 데이터(/data/)와 페이지 HTML은 '네트워크 우선' → 새 배포·새 데이터가 바로 보임
+const CACHE_NAME = 'contestmate-cache-v2';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -10,64 +11,42 @@ const STATIC_ASSETS = [
   '/icons/favicon.png'
 ];
 
-// Install Event: 기본 정적 파일 사전 캐싱
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      console.log('[ContestMate SW] Pre-caching offline page and assets');
-      return cache.addAll(STATIC_ASSETS);
-    })
-  );
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)));
   self.skipWaiting();
 });
 
-// Activate Event: 구버전 캐시 정리
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames.map((name) => {
-          if (name !== CACHE_NAME) {
-            console.log('[ContestMate SW] Deleting old cache:', name);
-            return caches.delete(name);
-          }
-        })
-      );
-    })
+    caches.keys().then((names) => Promise.all(names.filter((n) => n !== CACHE_NAME).map((n) => caches.delete(n))))
   );
   self.clients.claim();
 });
 
-// Fetch Event: Network-first for API, Cache-first for static assets
-self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
+const networkFirst = (request) =>
+  fetch(request)
+    .then((res) => {
+      if (res && res.status === 200 && res.type === 'basic') {
+        const copy = res.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+      }
+      return res;
+    })
+    .catch(() => caches.match(request).then((hit) => hit || caches.match('/index.html')));
 
-  // API 요청은 항상 네트워크 우선 (실시간 최신 공모전 데이터)
-  if (url.pathname.startsWith('/api/')) {
-    event.respondWith(
-      fetch(event.request).catch(() => {
-        return caches.match(event.request);
-      })
-    );
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+
+  // 페이지 이동과 공모전 데이터는 최신 우선 (오프라인이면 마지막 저장본)
+  if (event.request.mode === 'navigate' || url.pathname.startsWith('/data/')) {
+    event.respondWith(networkFirst(event.request));
     return;
   }
 
-  // 정적 리소스는 Stale-While-Revalidate 전략
+  // 빌드된 JS/CSS/아이콘은 파일명이 바뀌므로 캐시 우선
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      const fetchPromise = fetch(event.request)
-        .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
-            const responseToCache = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(event.request, responseToCache);
-            });
-          }
-          return networkResponse;
-        })
-        .catch(() => cachedResponse);
-
-      return cachedResponse || fetchPromise;
-    })
+    caches.match(event.request).then((cached) => cached || networkFirst(event.request))
   );
 });

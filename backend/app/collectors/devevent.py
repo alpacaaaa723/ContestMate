@@ -11,6 +11,8 @@ class DevEventCollector(BaseCollector):
     - 공식 저장소 Markdown 데이터 기반 안정적/대량 수집
     """
 
+    CONTEST_WORDS = ["해커톤", "대회", "공모", "챌린지", "경진", "콘테스트", "아이디어톤", "CTF", "어워드"]
+
     RAW_URL = "https://raw.githubusercontent.com/brave-people/Dev-Event/master/README.md"
 
     def __init__(self):
@@ -49,13 +51,13 @@ class DevEventCollector(BaseCollector):
                 end_day = int(m_end[1])
             try:
                 end_date = datetime(end_year, end_month, end_day).strftime("%Y-%m-%d")
-                return today.strftime("%Y-%m-%d"), end_date
+                return None, end_date
             except Exception:
                 pass
 
-        return today.strftime("%Y-%m-%d"), (today + timedelta(days=21)).strftime("%Y-%m-%d")
+        return None, None
 
-    async def collect(self, limit: int = 80) -> List[Dict[str, Any]]:
+    async def collect(self, limit: int = 300) -> List[Dict[str, Any]]:
         results: List[Dict[str, Any]] = []
         seen_urls = set()
 
@@ -90,16 +92,17 @@ class DevEventCollector(BaseCollector):
 
                     current_item = {
                         "title": title,
-                        "organizer": "IT 개발 커뮤니티 / 주최사",
+                        "organizer": None,
                         "category": self._normalize_category(title, ""),
-                        "target_type": "대학생, 개발자, 일반인",
-                        "description": f"{title} - 실무 개발자 및 대학생 대상 테크 대회/이벤트",
-                        "prize": "상세 링크 참조",
-                        "start_date": datetime.now().strftime("%Y-%m-%d"),
-                        "end_date": (datetime.now() + timedelta(days=20)).strftime("%Y-%m-%d"),
+                        "kind": "공모전",
+                        "target_type": None,
+                        "description": None,
+                        "prize": None,
+                        "start_date": None,
+                        "end_date": None,
                         "source": "데브이벤트",
                         "source_url": url,
-                        "thumbnail_url": "https://raw.githubusercontent.com/brave-people/Dev-Event/master/static/images/logo.png"
+                        "thumbnail_url": None
                     }
                     continue
 
@@ -125,5 +128,10 @@ class DevEventCollector(BaseCollector):
         except Exception as e:
             print(f"[DevEvent] Collection error: {e}")
 
+        # 공모전 성격(해커톤·대회·공모·챌린지)만 남기고, 마감일을 모르는 밋업·세미나는 뺌
+        today_s = datetime.now().strftime("%Y-%m-%d")
+        results = [r for r in results
+                   if any(k in r["title"] for k in self.CONTEST_WORDS)
+                   and r.get("end_date") and r["end_date"] >= today_s]
         print(f"[DevEvent] 총 {len(results)}개 실제 개발/AI 공모전 수집 완료")
         return results

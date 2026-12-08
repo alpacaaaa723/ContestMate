@@ -1,0 +1,44 @@
+name: 공모전 데이터 매일 업데이트
+
+on:
+  schedule:
+    - cron: "0 21 * * *"   # 매일 한국 시간 오전 6시
+  workflow_dispatch: {}     # GitHub Actions 탭에서 손으로도 실행 가능
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-contests
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 수집에 필요한 패키지 설치
+        run: pip install "httpx>=0.27" "beautifulsoup4>=4.12"
+
+      - name: 공모전 수집·중복 정리
+        env:
+          TZ: Asia/Seoul
+        run: python backend/scripts/build_contests.py
+
+      - name: 바뀐 데이터가 있으면 커밋 (Vercel이 자동으로 다시 배포)
+        run: |
+          if git diff --quiet -- frontend/public/data/contests.json; then
+            echo "변경 없음"
+            exit 0
+          fi
+          git config user.name "contestmate-bot"
+          git config user.email "contestmate-bot@users.noreply.github.com"
+          git add frontend/public/data/contests.json
+          git commit -m "chore(data): 공모전 데이터 업데이트 $(TZ=Asia/Seoul date +'%Y-%m-%d %H:%M')"
+          git push

@@ -1,28 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  Sliders, 
-  Save, 
-  Send, 
-  Plus, 
-  X, 
-  CheckCircle2, 
-  MessageSquare, 
-  Sparkles,
-  HelpCircle 
+  Save,
+  Plus,
+  X,
+  CheckCircle2,
+  Download,
+  Upload,
+  Database,
 } from 'lucide-react';
-import { preferenceApi, notificationApi } from '../services/api';
+import { preferenceApi, backupApi, hiddenApi, contestApi, CATEGORIES } from '../services/api';
 
-const availableCategories = [
-  'IT / 개발',
-  'AI / 인공지능',
-  '기획 / 아이디어',
-  '디자인',
-  '마케팅',
-  '영상 / 콘텐츠',
-  '창업',
-  '과학 / 기술',
-  '기타'
-];
+const availableCategories = CATEGORIES;
 
 const availableTargets = [
   '대학생',
@@ -33,7 +21,7 @@ const availableTargets = [
   '제한 없음'
 ];
 
-const defaultKeywords = ['해커톤', 'AI', '대학생', '지원금', '개발', '창업'];
+const defaultKeywords = ['해커톤', 'AI', '대학생', '아이디어', '포스터', '슬로건', '네이밍', '영상'];
 
 const PreferencesPage = () => {
   const [pref, setPref] = useState({
@@ -41,16 +29,15 @@ const PreferencesPage = () => {
     keywords: ['해커톤', 'AI', '개발'],
     keyword_match_type: 'OR',
     target_types: ['대학생', '제한 없음'],
-    hide_expired: false,
-    notify_new_contests: true,
-    notify_deadlines: true,
-    telegram_chat_id: ''
+    exclude_keywords: [],
   });
+  const [excludeInput, setExcludeInput] = useState('');
+  const [hiddenCount, setHiddenCount] = useState(hiddenApi.count());
+  const [meta, setMeta] = useState(null);
 
   const [customKeyword, setCustomKeyword] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [testingTelegram, setTestingTelegram] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
 
   useEffect(() => {
@@ -60,6 +47,7 @@ const PreferencesPage = () => {
       })
       .catch(console.error)
       .finally(() => setLoading(false));
+    contestApi.getMeta().then(setMeta).catch(() => {});
   }, []);
 
   const showToast = (msg) => {
@@ -111,19 +99,34 @@ const PreferencesPage = () => {
     }
   };
 
-  const handleTestTelegram = async () => {
-    if (!pref.telegram_chat_id) {
-      alert('먼저 Telegram Chat ID를 입력해주세요.');
-      return;
-    }
+  const addExclude = () => {
+    const t = excludeInput.trim();
+    if (!t || (pref.exclude_keywords || []).includes(t)) return;
+    setPref((p) => ({ ...p, exclude_keywords: [...(p.exclude_keywords || []), t] }));
+    setExcludeInput('');
+  };
+
+  const handleExport = () => {
+    const blob = new Blob([JSON.stringify(backupApi.exportData(), null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `contestmate-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showToast('내 기록을 파일로 저장했어요.');
+  };
+
+  const handleImport = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
     try {
-      setTestingTelegram(true);
-      await notificationApi.sendTest({ telegram_chat_id: pref.telegram_chat_id });
-      showToast('텔레그램 테스트 메시지가 성공적으로 발송되었습니다!');
+      const res = backupApi.importData(JSON.parse(await file.text()));
+      showToast(`불러오기 완료: 북마크 ${res.bookmarks}개, 접수 ${res.applications}개 (기존 기록과 합침)`);
+      const fresh = await preferenceApi.getPreferences();
+      setPref(fresh);
     } catch (err) {
-      alert('발송 실패: ' + (err.response?.data?.detail || err.message));
-    } finally {
-      setTestingTelegram(false);
+      alert('불러오기 실패: ' + err.message);
     }
   };
 
@@ -305,71 +308,38 @@ const PreferencesPage = () => {
             })}
           </div>
 
-          <div className="pt-3 border-t border-slate-100">
-            <label className="flex items-center gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={pref.hide_expired}
-                onChange={(e) => setPref(p => ({ ...p, hide_expired: e.target.checked }))}
-                className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300"
-              />
-              <span className="text-xs font-bold text-slate-700">마감된 공모전은 목록 및 추천에서 숨기기</span>
-            </label>
-          </div>
         </div>
 
-        {/* 4. Telegram 알림 설정 */}
+        {/* 4. 제외 키워드 */}
         <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-4">
           <div className="flex items-center gap-2">
             <span className="w-6 h-6 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-xs">4</span>
-            <h2 className="text-base font-bold text-slate-900">Telegram 알림 연동</h2>
+            <h2 className="text-base font-bold text-slate-900">추천에서 뺄 키워드</h2>
           </div>
-
-          <p className="text-xs text-slate-500">
-            텔레그램 봇을 통해 신규 맞춤 공모전 및 마감 D-7, D-3, D-1, 당일 알림을 즉시 받아볼 수 있습니다.
-          </p>
-
-          <div className="space-y-3">
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-              <input
-                type="text"
-                placeholder="Telegram Chat ID를 입력하세요 (예: 123456789)"
-                value={pref.telegram_chat_id || ''}
-                onChange={(e) => setPref(p => ({ ...p, telegram_chat_id: e.target.value }))}
-                className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              />
-              <button
-                type="button"
-                onClick={handleTestTelegram}
-                disabled={testingTelegram}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50"
-              >
-                <Send className="w-3.5 h-3.5 text-blue-600" />
-                <span>{testingTelegram ? '발송 중...' : '연동 테스트 메시지'}</span>
-              </button>
-            </div>
-
-            <div className="flex flex-col sm:flex-row gap-4 pt-2">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={pref.notify_deadlines}
-                  onChange={(e) => setPref(p => ({ ...p, notify_deadlines: e.target.checked }))}
-                  className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300"
-                />
-                <span className="text-xs font-semibold text-slate-700">마감 임박 알림 수신 (D-7, D-3, D-1, 당일)</span>
-              </label>
-
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={pref.notify_new_contests}
-                  onChange={(e) => setPref(p => ({ ...p, notify_new_contests: e.target.checked }))}
-                  className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300"
-                />
-                <span className="text-xs font-semibold text-slate-700">신규 맞춤 공모전 등록 알림</span>
-              </label>
-            </div>
+          <p className="text-xs text-slate-500">이 단어가 들어간 공모전은 맞춤 추천에 나오지 않아요. (예: 초등학생, 서포터즈, 체험단)</p>
+          <div className="flex flex-wrap gap-2">
+            {(pref.exclude_keywords || []).map((kw) => (
+              <span key={kw} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold">
+                <span>{kw}</span>
+                <button type="button" onClick={() => setPref((p) => ({ ...p, exclude_keywords: p.exclude_keywords.filter((k) => k !== kw) }))} className="p-0.5 hover:bg-rose-200 rounded-full">
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+          <div className="flex items-center gap-2 max-w-md">
+            <input
+              type="text"
+              placeholder="뺄 단어 입력..."
+              value={excludeInput}
+              onChange={(e) => setExcludeInput(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addExclude(); } }}
+              className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            />
+            <button type="button" onClick={addExclude} className="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center gap-1">
+              <Plus className="w-3.5 h-3.5" />
+              <span>추가</span>
+            </button>
           </div>
         </div>
 
@@ -385,6 +355,59 @@ const PreferencesPage = () => {
           </button>
         </div>
       </form>
+
+      {/* 내 기록 백업 */}
+      <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-3">
+        <div className="flex items-center gap-2">
+          <Download className="w-5 h-5 text-emerald-600" />
+          <h2 className="text-base font-bold text-slate-900">내 기록 백업 / 불러오기</h2>
+        </div>
+        <p className="text-xs text-slate-500 leading-relaxed">
+          북마크·접수 완료·메모·설정은 이 브라우저에만 저장돼요. 다른 기기로 옮기거나 브라우저 데이터를 지우기 전에 파일로 저장해 두세요.
+          불러오기는 지금 기록을 지우지 않고 합쳐요.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={handleExport} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700">
+            <Download className="w-4 h-4" /> 파일로 저장
+          </button>
+          <label className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer">
+            <Upload className="w-4 h-4" /> 파일 불러오기
+            <input type="file" accept="application/json,.json" onChange={handleImport} className="hidden" />
+          </label>
+          {hiddenCount > 0 && (
+            <button
+              type="button"
+              onClick={async () => { await hiddenApi.clear(); setHiddenCount(0); showToast('숨긴 공모전을 모두 다시 보이게 했어요.'); }}
+              className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-500 hover:bg-slate-50"
+            >
+              숨긴 공모전 {hiddenCount}개 다시 보이기
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* 데이터 현황 */}
+      {meta && (
+        <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-3">
+          <div className="flex items-center gap-2">
+            <Database className="w-5 h-5 text-blue-600" />
+            <h2 className="text-base font-bold text-slate-900">공모전 데이터 현황</h2>
+          </div>
+          <p className="text-xs text-slate-500">
+            마지막 업데이트 {new Date(meta.generated_at).toLocaleString('ko-KR')} · 중복을 합친 뒤 {meta.total.toLocaleString()}개
+          </p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {Object.entries(meta.sources || {}).map(([name, s]) => (
+              <div key={name} className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
+                <p className="text-xs font-bold text-slate-700">{name}</p>
+                <p className={`text-[11px] ${s.error ? 'text-rose-500' : 'text-slate-500'}`}>
+                  {s.error ? '이번 수집 실패' : `${s.count}개`}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -1,14 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, Suspense, lazy } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import Sidebar from './components/common/Sidebar';
 import Navbar from './components/common/Navbar';
 import DashboardPage from './pages/DashboardPage';
 import ContestListPage from './pages/ContestListPage';
-import CalendarPage from './pages/CalendarPage';
+const CalendarPage = lazy(() => import('./pages/CalendarPage'));
 import BookmarksPage from './pages/BookmarksPage';
 import ApplicationsPage from './pages/ApplicationsPage';
 import PreferencesPage from './pages/PreferencesPage';
-import NotificationsPage from './pages/NotificationsPage';
 import InstallPrompt from './components/common/InstallPrompt';
 import BottomNav from './components/common/BottomNav';
 
@@ -40,6 +39,7 @@ function App() {
         <Navbar onMobileMenuToggle={() => setMobileMenuOpen(!mobileMenuOpen)} />
         
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 pb-24 md:pb-8">
+          <Suspense fallback={<div className="p-8 text-center text-sm text-slate-400">불러오는 중...</div>}>
           <Routes>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/contests" element={<ContestListPage />} />
@@ -47,8 +47,9 @@ function App() {
             <Route path="/bookmarks" element={<BookmarksPage />} />
             <Route path="/applications" element={<ApplicationsPage />} />
             <Route path="/preferences" element={<PreferencesPage />} />
-            <Route path="/notifications" element={<NotificationsPage />} />
+            <Route path="*" element={<DashboardPage />} />
           </Routes>
+          </Suspense>
         </main>
       </div>
 

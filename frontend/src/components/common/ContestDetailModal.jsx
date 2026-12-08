@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, ExternalLink, Bookmark, Building, Calendar, Award, Users, Tag, CheckCircle2, Save } from 'lucide-react';
 import DDayBadge from './DDayBadge';
+import SourceLinks from './SourceLinks';
 import { bookmarkApi, applicationApi } from '../../services/api';
 
 const ContestDetailModal = ({ contest, isOpen, onClose, onBookmarkChanged, onApplicationChanged }) => {
@@ -102,9 +103,11 @@ const ContestDetailModal = ({ contest, isOpen, onClose, onBookmarkChanged, onApp
         <div className="p-6 border-b border-slate-100 flex items-start justify-between gap-4 sticky top-0 bg-white/95 backdrop-blur z-10">
           <div>
             <div className="flex items-center gap-2 mb-2 flex-wrap">
-              <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-blue-100 text-blue-800">
-                {contest.source}
-              </span>
+              {contest.kind && (
+                <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700">
+                  {contest.kind}
+                </span>
+              )}
               <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">
                 {contest.category}
               </span>
@@ -171,7 +174,7 @@ const ContestDetailModal = ({ contest, isOpen, onClose, onBookmarkChanged, onApp
               </div>
               <div>
                 <p className="text-xs text-slate-400 font-medium">주최기관</p>
-                <p className="font-bold text-slate-800">{contest.organizer}</p>
+                <p className="font-bold text-slate-800">{contest.organizer || '원문 확인'}</p>
               </div>
             </div>
 
@@ -181,7 +184,12 @@ const ContestDetailModal = ({ contest, isOpen, onClose, onBookmarkChanged, onApp
               </div>
               <div>
                 <p className="text-xs text-slate-400 font-medium">접수 마감일</p>
-                <p className="font-bold text-slate-800">{contest.end_date}</p>
+                <p className="font-bold text-slate-800">
+                  {contest.end_date || '원문에서 확인'}
+                  {contest.start_date && contest.end_date && (
+                    <span className="block text-[11px] font-medium text-slate-400">접수 {contest.start_date} ~ {contest.end_date}</span>
+                  )}
+                </p>
               </div>
             </div>
 
@@ -191,7 +199,7 @@ const ContestDetailModal = ({ contest, isOpen, onClose, onBookmarkChanged, onApp
               </div>
               <div>
                 <p className="text-xs text-slate-400 font-medium">참가 대상</p>
-                <p className="font-bold text-slate-800">{contest.target_type || '제한없음'}</p>
+                <p className="font-bold text-slate-800">{contest.target_type || '원문 확인'}</p>
               </div>
             </div>
 
@@ -201,18 +209,46 @@ const ContestDetailModal = ({ contest, isOpen, onClose, onBookmarkChanged, onApp
               </div>
               <div>
                 <p className="text-xs text-slate-400 font-medium">시상 및 혜택</p>
-                <p className="font-bold text-slate-800">{contest.prize || '상세 공고 참조'}</p>
+                <p className="font-bold text-slate-800">{contest.prize || '원문 확인'}</p>
               </div>
             </div>
           </div>
 
-          {/* Description */}
-          <div>
-            <h3 className="font-bold text-slate-900 mb-2">공모전 상세 설명</h3>
-            <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/60 leading-relaxed whitespace-pre-line text-slate-700">
-              {contest.description || '상세 설명은 원문 공고 페이지를 확인해 주세요.'}
+          {(contest.is_archived || contest.date_unverified) && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+              {contest.is_archived
+                ? '현재 수집 목록에서는 빠진 공모전이에요(마감 등). 저장해 둔 정보로 보여 주고 있어요.'
+                : '예전 버전에서 가져온 정보라 마감일이 정확하지 않을 수 있어요. 원문에서 확인해 주세요.'}
             </div>
+          )}
+
+          {/* Sources */}
+          <div>
+            <h3 className="font-bold text-slate-900 mb-2">
+              올라온 사이트 {contest.sources?.length > 1 && <span className="text-xs font-semibold text-slate-400">({contest.sources.length}곳 · 같은 공모전)</span>}
+            </h3>
+            <SourceLinks sources={contest.sources || [{ name: contest.source, url: contest.source_url }]} />
+            {contest.homepage_url && (
+              <a
+                href={contest.homepage_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 mt-2 text-xs font-semibold text-blue-600 hover:text-blue-800"
+              >
+                주최 측 공고 페이지 <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
           </div>
+
+          {/* Description */}
+          {contest.description && (
+            <div>
+              <h3 className="font-bold text-slate-900 mb-2">요약</h3>
+              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/60 leading-relaxed whitespace-pre-line text-slate-700 text-[13px]">
+                {contest.description}
+              </div>
+            </div>
+          )}
 
           {/* Matching Reasons */}
           {contest.matched_reasons && contest.matched_reasons.length > 0 && (
@@ -270,12 +306,12 @@ const ContestDetailModal = ({ contest, isOpen, onClose, onBookmarkChanged, onApp
               닫기
             </button>
             <a
-              href={contest.source_url}
+              href={contest.sources?.[0]?.url || contest.source_url}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 text-white text-xs sm:text-sm font-bold hover:bg-blue-700 transition shadow-md shadow-blue-500/20"
             >
-              <span>원본 공고 이동</span>
+              <span>원문 공고 보기</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
           </div>

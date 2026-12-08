@@ -1,211 +1,184 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { 
-  Trophy, 
-  Sparkles, 
-  Bookmark, 
-  Clock, 
-  ArrowRight, 
-  Calendar,
-  AlertCircle 
-} from 'lucide-react';
+import { Trophy, Sparkles, Bookmark, Clock, ArrowRight, Calendar, AlertCircle, Zap, RefreshCw } from 'lucide-react';
 import { contestApi, bookmarkApi } from '../services/api';
 import ContestCard from '../components/common/ContestCard';
 import ContestDetailModal from '../components/common/ContestDetailModal';
+import DDayBadge from '../components/common/DDayBadge';
+
+const formatUpdated = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return `${d.getMonth() + 1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
+const Section = ({ icon: Icon, color, title, link, linkLabel, children }) => (
+  <section className="space-y-3">
+    <div className="flex items-center justify-between">
+      <div className="flex items-center gap-2">
+        <Icon className={`w-5 h-5 ${color}`} />
+        <h2 className="text-lg font-bold text-slate-900">{title}</h2>
+      </div>
+      {link && (
+        <Link to={link} className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1">
+          <span>{linkLabel}</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </Link>
+      )}
+    </div>
+    {children}
+  </section>
+);
 
 const DashboardPage = () => {
-  const [stats, setStats] = useState({
-    total: 0,
-    recommended: 0,
-    bookmarked: 0,
-    urgent: 0
-  });
-  const [recommendedContests, setRecommendedContests] = useState([]);
-  const [urgentContests, setUrgentContests] = useState([]);
+  const [stats, setStats] = useState({ total: 0, fresh: 0, myActive: 0, myUrgent: 0 });
+  const [meta, setMeta] = useState(null);
+  const [myDeadlines, setMyDeadlines] = useState([]);
+  const [recommended, setRecommended] = useState([]);
+  const [fresh, setFresh] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [selectedContest, setSelectedContest] = useState(null);
+  const [error, setError] = useState('');
+  const [selected, setSelected] = useState(null);
 
-  const fetchDashboardData = async () => {
+  const load = async () => {
     try {
       setLoading(true);
-      const [allRes, recRes, bmRes] = await Promise.all([
-        contestApi.getContests({ page_size: 100 }),
+      setError('');
+      const [all, freshRes, rec, bms, m] = await Promise.all([
+        contestApi.getContests({ page_size: 1 }),
+        contestApi.getContests({ only_new: true, exclude_mine: true, sort_by: 'deadline', page_size: 6 }),
         contestApi.getRecommended(6),
-        bookmarkApi.getBookmarks()
+        bookmarkApi.getBookmarks(),
+        contestApi.getMeta(),
       ]);
-
-      const items = Array.isArray(allRes?.items) ? allRes.items : [];
-      const recList = Array.isArray(recRes) ? recRes : [];
-      const bmList = Array.isArray(bmRes) ? bmRes : [];
-      const urgentList = items.filter(c => c.dday >= 0 && c.dday <= 3);
-
+      const mine = bms
+        .filter((c) => !c.is_applied && c.dday !== null && c.dday >= 0)
+        .sort((a, b) => a.dday - b.dday);
+      setMyDeadlines(mine);
+      setRecommended(rec);
+      setFresh(freshRes.items);
+      setMeta(m);
       setStats({
-        total: allRes?.total || items.length,
-        recommended: recList.length,
-        bookmarked: bmList.length,
-        urgent: urgentList.length
+        total: all.total,
+        fresh: freshRes.total,
+        myActive: mine.length,
+        myUrgent: mine.filter((c) => c.dday <= 3).length,
       });
-
-      setRecommendedContests(recList);
-      setUrgentContests(urgentList.slice(0, 4));
     } catch (err) {
-      console.error('Failed to load dashboard:', err);
+      setError(err.message);
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => {
-    fetchDashboardData();
-  }, []);
+  useEffect(() => { load(); }, []);
+
+  const statCards = [
+    { label: '접수 중인 공모전', value: stats.total, icon: Trophy, tone: 'bg-blue-50 text-blue-600', to: '/contests' },
+    { label: '최근 3일 새로 올라옴', value: stats.fresh, icon: Zap, tone: 'bg-rose-50 text-rose-600', to: '/contests?only_new=1&exclude_mine=1' },
+    { label: '준비 중인 북마크', value: stats.myActive, icon: Bookmark, tone: 'bg-amber-50 text-amber-500', to: '/bookmarks' },
+    { label: '북마크 중 D-3 이내', value: stats.myUrgent, icon: Clock, tone: 'bg-orange-50 text-orange-600', to: '/bookmarks' },
+  ];
+
+  if (error) {
+    return (
+      <div className="bg-white rounded-3xl p-10 text-center border border-rose-200 space-y-2">
+        <AlertCircle className="w-10 h-10 text-rose-400 mx-auto" />
+        <p className="text-sm font-bold text-slate-800">{error}</p>
+        <button onClick={load} className="text-xs font-bold text-blue-600">다시 시도</button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8 animate-fadeIn">
-      {/* Welcome Banner */}
-      <div className="bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-blue-500/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+      <div className="bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 rounded-3xl p-6 sm:p-7 text-white shadow-xl shadow-blue-500/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-xs font-semibold mb-3">
-            <Sparkles className="w-3.5 h-3.5" />
-            AI 기반 맞춤 공모전 큐레이션
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            오늘도 새로운 기회에 도전해보세요!
-          </h1>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">오늘은 어떤 공모전에 도전할까요?</h1>
           <p className="text-blue-100 text-sm mt-2 max-w-xl">
-            위비티, 링커리어, 캠퍼스픽, 올콘, 콘테스트코리아, 데브이벤트 등 국내 주요 공모전 포털의 500여 개 대회를 종합 분석하여 회원님의 관심 분야와 참가 조건에 맞는 공모전만 골라 추천해드립니다.
+            8개 공모전 사이트를 매일 모아, 같은 공모전은 하나로 묶어 보여 드려요.
           </p>
+          {meta?.generated_at && (
+            <p className="inline-flex items-center gap-1.5 mt-3 text-[11px] font-semibold bg-white/15 px-2.5 py-1 rounded-full">
+              <RefreshCw className="w-3 h-3" />
+              {formatUpdated(meta.generated_at)} 업데이트
+            </p>
+          )}
         </div>
-        <div className="flex items-center gap-3 shrink-0">
-          <Link
-            to="/calendar"
-            className="px-5 py-3 rounded-2xl bg-white text-blue-700 font-bold text-sm hover:bg-blue-50 transition shadow-sm flex items-center gap-2"
-          >
+        <div className="flex items-center gap-2 shrink-0">
+          <Link to="/calendar" className="px-4 py-2.5 rounded-2xl bg-white text-blue-700 font-bold text-sm hover:bg-blue-50 flex items-center gap-2">
             <Calendar className="w-4 h-4" />
-            <span>마감 캘린더</span>
+            <span>캘린더</span>
           </Link>
-          <Link
-            to="/contests"
-            className="px-5 py-3 rounded-2xl bg-blue-800/80 hover:bg-blue-800 text-white font-bold text-sm transition border border-white/20 flex items-center gap-2"
-          >
-            <span>전체 탐색</span>
+          <Link to="/contests?exclude_mine=1" className="px-4 py-2.5 rounded-2xl bg-blue-800/80 hover:bg-blue-800 text-white font-bold text-sm border border-white/20 flex items-center gap-2">
+            <span>새 공모전 찾기</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
       </div>
 
-      {/* Stat Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-            <Trophy className="w-6 h-6" />
-          </div>
-          <div>
-            <p className="text-xs font-semibold text-slate-400">전체 공모전</p>
-            <h3 className="text-2xl font-black text-slate-900 mt-0.5">{stats.total}개</h3>
-          </div>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-            <Sparkles className="w-6 h-6" />
-          </div>
-          <div>
-            <p className="text-xs font-semibold text-slate-400">맞춤 추천</p>
-            <h3 className="text-2xl font-black text-indigo-600 mt-0.5">{stats.recommended}개</h3>
-          </div>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center shrink-0">
-            <Bookmark className="w-6 h-6" />
-          </div>
-          <div>
-            <p className="text-xs font-semibold text-slate-400">북마크 저장</p>
-            <h3 className="text-2xl font-black text-slate-900 mt-0.5">{stats.bookmarked}개</h3>
-          </div>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
-            <Clock className="w-6 h-6" />
-          </div>
-          <div>
-            <p className="text-xs font-semibold text-slate-400">마감 임박 (D-3)</p>
-            <h3 className="text-2xl font-black text-rose-600 mt-0.5">{stats.urgent}개</h3>
-          </div>
-        </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+        {statCards.map(({ label, value, icon: Icon, tone, to }) => (
+          <Link key={label} to={to} className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-3 hover:border-blue-300 transition">
+            <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${tone}`}>
+              <Icon className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold text-slate-400 truncate">{label}</p>
+              <h3 className="text-xl sm:text-2xl font-black text-slate-900">{loading ? '–' : `${value.toLocaleString()}개`}</h3>
+            </div>
+          </Link>
+        ))}
       </div>
 
-      {/* Recommended Contests Section */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-indigo-600" />
-            <h2 className="text-xl font-bold text-slate-900">맞춤 추천 공모전</h2>
-          </div>
-          <Link to="/contests?sort_by=interest" className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1">
-            <span>더보기</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-        </div>
-
-        {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {[1, 2, 3].map(n => (
-              <div key={n} className="h-64 rounded-2xl bg-slate-200/70 animate-pulse"></div>
+      {myDeadlines.length > 0 && (
+        <Section icon={Bookmark} color="text-amber-500" title="내 북마크 마감 순서" link="/bookmarks" linkLabel="북마크 전체">
+          <div className="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100">
+            {myDeadlines.slice(0, 5).map((c) => (
+              <button key={c.id} onClick={() => setSelected(c)} className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-slate-50">
+                <DDayBadge dday={c.dday} className="w-20 justify-center" />
+                <span className="flex-1 text-sm font-semibold text-slate-800 truncate">{c.title}</span>
+                <span className="text-xs text-slate-400 shrink-0 hidden sm:block">{c.end_date}</span>
+              </button>
             ))}
           </div>
-        ) : recommendedContests.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {recommendedContests.map(contest => (
-              <ContestCard
-                key={contest.id}
-                contest={contest}
-                onSelect={setSelectedContest}
-                onBookmarkChanged={fetchDashboardData}
-              />
+        </Section>
+      )}
+
+      <Section icon={Sparkles} color="text-indigo-600" title="맞춤 추천" link="/contests?sort_by=interest&exclude_mine=1" linkLabel="더보기">
+        {loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+            {[1, 2, 3].map((n) => <div key={n} className="h-56 rounded-2xl bg-slate-200/70 animate-pulse" />)}
+          </div>
+        ) : recommended.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+            {recommended.map((c) => (
+              <ContestCard key={c.id} contest={c} onSelect={setSelected} onBookmarkChanged={load} onApplicationChanged={load} onHiddenChanged={load} />
             ))}
           </div>
         ) : (
-          <div className="bg-white rounded-2xl p-8 text-center border border-slate-200 text-slate-500">
-            맞춤 추천 공모전이 없습니다. [맞춤 설정]에서 관심 키워드를 등록해보세요.
+          <div className="bg-white rounded-2xl p-8 text-center border border-slate-200 text-sm text-slate-500">
+            맞는 공모전이 아직 없어요. <Link to="/preferences" className="font-bold text-blue-600">맞춤 설정</Link>에서 관심 분야·키워드를 넣어 보세요.
           </div>
         )}
-      </section>
+      </Section>
 
-      {/* Urgent Contests Section */}
-      {urgentContests.length > 0 && (
-        <section className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-5 h-5 text-rose-600" />
-              <h2 className="text-xl font-bold text-slate-900">곧 마감되는 공모전</h2>
-            </div>
-            <Link to="/calendar" className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1">
-              <span>캘린더에서 보기</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {urgentContests.map(contest => (
-              <ContestCard
-                key={contest.id}
-                contest={contest}
-                onSelect={setSelectedContest}
-                onBookmarkChanged={fetchDashboardData}
-              />
+      {fresh.length > 0 && (
+        <Section icon={Zap} color="text-rose-500" title="새로 올라온 공모전" link="/contests?only_new=1&exclude_mine=1" linkLabel={`${stats.fresh}개 모두 보기`}>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+            {fresh.map((c) => (
+              <ContestCard key={c.id} contest={c} onSelect={setSelected} onBookmarkChanged={load} onApplicationChanged={load} onHiddenChanged={load} />
             ))}
           </div>
-        </section>
+        </Section>
       )}
 
-      {/* Modal */}
       <ContestDetailModal
-        contest={selectedContest}
-        isOpen={!!selectedContest}
-        onClose={() => setSelectedContest(null)}
-        onBookmarkChanged={fetchDashboardData}
+        contest={selected}
+        isOpen={!!selected}
+        onClose={() => setSelected(null)}
+        onBookmarkChanged={load}
+        onApplicationChanged={load}
       />
     </div>
   );

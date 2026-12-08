@@ -36,6 +36,10 @@ const BookmarksPage = () => {
       applied_at: contest.applied_at ?? bm.applied_at ?? null,
       application_memo: contest.application_memo ?? bm.application_memo ?? '',
     };
+  }).sort((a, b) => {
+    // 진행 중(마감 가까운 순) → 마감일 미확인 → 마감된 것
+    const k = (c) => (c.dday === null || c.dday === undefined ? 50000 : c.dday < 0 ? 100000 - c.dday : c.dday);
+    return k(a) - k(b);
   });
 
   const appliedCount = normalizedBookmarks.filter((c) => c.is_applied).length;

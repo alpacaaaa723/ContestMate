@@ -1,517 +1,482 @@
-import axios from 'axios';
-import fallbackContestsRaw from '../data/fallbackContests.json';
+// ContestMate 데이터 계층
+// - 공모전 목록: /data/contests.json (매일 수집 스크립트가 만드는 정적 파일)
+// - 내 기록(북마크·접수 완료·메모·숨김·설정): 브라우저 localStorage
+//   * 키 이름은 예전 버전과 같아서 기존 기록이 그대로 이어진다.
+//   * 북마크/접수한 공모전은 '스냅샷'을 따로 저장해, 공모전이 목록에서 빠져도 기록이 남는다.
 
-// 로컬 스토리지 기반 데모 데이터 스토어 (Vercel 프론트엔드 단독 실행 시 활용)
-const getLocalContests = () => {
-  const today = new Date();
-  return fallbackContestsRaw.map(c => {
-    let dday = 14;
-    if (c.end_date) {
-      const target = new Date(c.end_date);
-      const diffTime = target.getTime() - today.getTime();
-      dday = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    }
-    return {
-      ...c,
-      dday: isNaN(dday) ? 10 : dday
-    };
+const KEYS = {
+  bookmarks: 'contestmate_bookmarks',
+  applications: 'contestmate_applications',
+  preferences: 'contestmate_preferences',
+  snapshots: 'contestmate_snapshots',
+  hidden: 'contestmate_hidden',
+  migrated: 'contestmate_migrated_v2',
+  backupV1: 'contestmate_backup_v1',
+};
+
+export const CATEGORIES = [
+  'IT / 개발', 'AI / 인공지능', '기획 / 아이디어', '디자인', '마케팅',
+  '영상 / 콘텐츠', '창업', '과학 / 기술', '기타',
+];
+export const KINDS = ['공모전', '대외활동'];
+export const SOURCES = ['씽굿', '콘테스트코리아', '씽유', '올콘', '링커리어', '위비티', '캠퍼스픽', '데브이벤트'];
+
+const DEFAULT_PREFS = {
+  categories: ['IT / 개발', 'AI / 인공지능', '기획 / 아이디어'],
+  keywords: ['해커톤', 'AI', '대학생', '아이디어'],
+  keyword_match_type: 'OR',
+  target_types: ['대학생', '제한 없음'],
+  exclude_keywords: [],
+};
+
+// ───────────── localStorage 도우미 ─────────────
+const read = (key, fallback) => {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw == null) return fallback;
+    const v = JSON.parse(raw);
+    return v ?? fallback;
+  } catch {
+    return fallback;
+  }
+};
+const write = (key, value) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (e) {
+    console.error('[ContestMate] 저장 실패', key, e);
+  }
+};
+
+const getBookmarkIds = () => {
+  const v = read(KEYS.bookmarks, []);
+  return Array.isArray(v) ? Array.from(new Set(v.map(String))) : [];
+};
+const setBookmarkIds = (ids) => write(KEYS.bookmarks, Array.from(new Set(ids.map(String))));
+const getApps = () => {
+  const v = read(KEYS.applications, {});
+  return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+};
+const setApps = (m) => write(KEYS.applications, m || {});
+const getSnapshots = () => read(KEYS.snapshots, {}) || {};
+const setSnapshots = (m) => write(KEYS.snapshots, m || {});
+const getHidden = () => {
+  const v = read(KEYS.hidden, []);
+  return Array.isArray(v) ? v.map(String) : [];
+};
+const setHidden = (ids) => write(KEYS.hidden, Array.from(new Set(ids.map(String))));
+
+const SNAPSHOT_FIELDS = ['id', 'title', 'organizer', 'category', 'kind', 'target_type', 'prize',
+  'start_date', 'end_date', 'source', 'source_url', 'sources', 'homepage_url', 'date_unverified'];
+const toSnapshot = (c) => Object.fromEntries(SNAPSHOT_FIELDS.filter((k) => c[k] != null).map((k) => [k, c[k]]));
+
+// ───────────── 날짜 ─────────────
+const todayStr = () => {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+};
+export const calcDday = (endDate) => {
+  if (!endDate) return null;
+  const a = Date.parse(`${todayStr()}T00:00:00Z`);
+  const b = Date.parse(`${String(endDate).slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(b)) return null;
+  return Math.round((b - a) / 86400000);
+};
+
+// ───────────── 데이터 불러오기 + 옛 기록 옮기기 ─────────────
+let dataPromise = null;
+let dataCache = null;
+
+async function migrateLegacy() {
+  if (localStorage.getItem(KEYS.migrated)) return;
+  const bms = getBookmarkIds();
+  const apps = getApps();
+  const legacyIds = [...bms, ...Object.keys(apps)].filter((id) => /^contest_\d+$/.test(id));
+  if (legacyIds.length === 0) {
+    localStorage.setItem(KEYS.migrated, new Date().toISOString());
+    return;
+  }
+  // 옮기기 전에 원래 기록을 그대로 백업
+  if (!localStorage.getItem(KEYS.backupV1)) {
+    write(KEYS.backupV1, { bookmarks: bms, applications: apps, saved_at: new Date().toISOString() });
+  }
+  let map;
+  try {
+    map = await fetch('/data/legacy-map.json', { cache: 'no-cache' }).then((r) => r.json());
+  } catch (e) {
+    console.warn('[ContestMate] 옛 기록 지도를 못 불러와 다음에 다시 시도합니다', e);
+    return;
+  }
+  const snaps = getSnapshots();
+  const conv = (id) => {
+    const m = map[id];
+    if (!m) return id;
+    if (m.snapshot) snaps[m.id] = { ...m.snapshot, id: m.id };
+    return m.id;
+  };
+  setBookmarkIds(bms.map(conv));
+  const newApps = {};
+  Object.entries(apps).forEach(([id, rec]) => {
+    const nid = conv(id);
+    newApps[nid] = { ...rec, contest_id: nid };
   });
+  setApps(newApps);
+  setSnapshots(snaps);
+  localStorage.setItem(KEYS.migrated, new Date().toISOString());
+}
+
+export function loadData(force = false) {
+  if (dataPromise && !force) return dataPromise;
+  dataPromise = (async () => {
+    const res = await fetch('/data/contests.json', { cache: 'no-cache' });
+    if (!res.ok) throw new Error(`공모전 데이터를 불러오지 못했습니다 (${res.status})`);
+    const data = await res.json();
+    await migrateLegacy();
+    const byId = new Map(data.items.map((c) => [String(c.id), c]));
+    // 내 기록에 있는 공모전은 최신 정보로 스냅샷 갱신
+    const snaps = getSnapshots();
+    let changed = false;
+    [...getBookmarkIds(), ...Object.keys(getApps())].forEach((id) => {
+      const c = byId.get(id);
+      if (c) {
+        snaps[id] = toSnapshot(c);
+        changed = true;
+      }
+    });
+    if (changed) setSnapshots(snaps);
+    dataCache = { ...data, byId };
+    return dataCache;
+  })().catch((e) => {
+    dataPromise = null;
+    throw e;
+  });
+  return dataPromise;
+}
+
+const isNew = (c) => {
+  if (!c.first_seen) return false;
+  const d = calcDday(c.first_seen);
+  return d !== null && d >= -3;
 };
 
-const getLocalBookmarks = () => {
-  try {
-    const raw = localStorage.getItem('contestmate_bookmarks');
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.map(String) : [];
-  } catch {
-    return [];
-  }
-};
-
-const saveLocalBookmarks = (bookmarks) => {
-  try {
-    const unique = Array.from(new Set(bookmarks.map(String)));
-    localStorage.setItem('contestmate_bookmarks', JSON.stringify(unique));
-  } catch (e) {
-    console.error('Failed to save bookmarks to localStorage:', e);
-  }
-};
-
-const getLocalApplications = () => {
-  try {
-    const raw = localStorage.getItem('contestmate_applications');
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-  } catch {
-    return {};
-  }
-};
-
-const saveLocalApplications = (appsMap) => {
-  try {
-    localStorage.setItem('contestmate_applications', JSON.stringify(appsMap || {}));
-  } catch (e) {
-    console.error('Failed to save applications to localStorage:', e);
-  }
-};
-
-const enrichContestWithUserState = (c, bookmarks, appsMap) => {
-  const cid = String(c.id);
-  const appRecord = appsMap[cid];
+const enrich = (c, state) => {
+  const id = String(c.id);
+  const app = state.apps[id];
   return {
     ...c,
-    is_bookmarked: bookmarks.includes(cid),
-    is_applied: Boolean(appRecord),
-    applied_at: appRecord?.applied_at || null,
-    application_memo: appRecord?.memo || '',
+    id,
+    sources: c.sources?.length ? c.sources : [{ name: c.source, url: c.source_url }],
+    dday: calcDday(c.end_date),
+    is_new: isNew(c),
+    is_bookmarked: state.bookmarks.includes(id),
+    is_applied: Boolean(app),
+    is_hidden: state.hidden.includes(id),
+    applied_at: app?.applied_at || null,
+    application_memo: app?.memo || '',
   };
 };
+const userState = () => ({ bookmarks: getBookmarkIds(), apps: getApps(), hidden: getHidden() });
 
-const getLocalPreferences = () => {
-  try {
-    const saved = localStorage.getItem('contestmate_preferences');
-    if (saved) return JSON.parse(saved);
-  } catch {}
-  return {
-    categories: ['IT / 개발', 'AI / 인공지능', '기획 / 아이디어'],
-    keywords: ['해커톤', 'AI', '대학생', '개발'],
-    keyword_match_type: 'OR',
-    target_types: ['대학생', '제한 없음'],
-    hide_expired: true,
-    notify_new_contests: true,
-    notify_deadlines: true,
-    telegram_chat_id: ''
-  };
+// 내 기록에 있는 공모전: 최신 데이터 → 없으면 스냅샷
+const resolveMine = (data, ids, state) => {
+  const snaps = getSnapshots();
+  return ids
+    .map((id) => {
+      const live = data.byId.get(id);
+      if (live) return enrich(live, state);
+      const snap = snaps[id];
+      return snap ? { ...enrich({ ...snap, id }, state), is_archived: true } : null;
+    })
+    .filter(Boolean);
 };
 
-const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
-  timeout: 5000,
-  headers: {
-    'Content-Type': 'application/json',
-  },
-});
-
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('supabase_access_token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+// ───────────── 맞춤 점수 ─────────────
+const scoreContest = (c, prefs) => {
+  const reasons = [];
+  let score = 0;
+  const text = `${c.title} ${c.organizer || ''} ${c.description || ''}`.toLowerCase();
+  if ((prefs.exclude_keywords || []).some((k) => k && text.includes(k.toLowerCase()))) return { score: -1, reasons };
+  if (prefs.categories?.includes(c.category)) {
+    score += 3;
+    reasons.push(c.category);
   }
-  return config;
-});
-
-// Helper: Response가 HTML(Vercel SPA Fallback 등)인지 검사
-const isValidJsonResponse = (res) => {
-  return res && res.data && typeof res.data === 'object';
+  const kws = (prefs.keywords || []).filter(Boolean);
+  const hit = kws.filter((k) => text.includes(k.toLowerCase()));
+  if (prefs.keyword_match_type === 'AND' && kws.length && hit.length !== kws.length) {
+    score -= 2;
+  } else {
+    score += hit.length * 2;
+    hit.forEach((k) => reasons.push(`#${k}`));
+  }
+  const target = c.target_type || '';
+  if (target && (prefs.target_types || []).some((t) => t !== '제한 없음' && target.includes(t))) {
+    score += 1;
+    reasons.push('참가 대상 일치');
+  }
+  if ((c.sources?.length || 1) >= 3) score += 0.5; // 여러 사이트에 올라온 큰 공모전
+  return { score, reasons };
 };
 
+// ───────────── 공모전 API ─────────────
 export const contestApi = {
+  getMeta: async () => {
+    const d = await loadData();
+    return { generated_at: d.generated_at, total: d.total, sources: d.sources };
+  },
+
+  /**
+   * params: category, kind, source, search, sort_by(deadline|latest|popular|interest),
+   *         exclude_mine(북마크·접수한 것 빼기), only_new, show_hidden, include_expired,
+   *         deadline_within, page, page_size
+   */
   getContests: async (params = {}) => {
-    const bookmarks = getLocalBookmarks();
-    const appsMap = getLocalApplications();
-    try {
-      const res = await api.get('/contests', { params });
-      if (isValidJsonResponse(res)) {
-        if (Array.isArray(res.data?.items)) {
-          res.data.items = res.data.items.map(c => enrichContestWithUserState(c, bookmarks, appsMap));
-        }
-        return res.data;
-      }
-    } catch (e) {
-      console.warn('[ContestMate] Backend API unavailable, using fallback data:', e.message);
+    const data = await loadData();
+    const state = userState();
+    const prefs = getPrefs();
+    let items = data.items.map((c) => enrich(c, state));
+
+    if (!params.include_expired) items = items.filter((c) => c.dday === null || c.dday >= 0);
+    if (!params.show_hidden) items = items.filter((c) => !c.is_hidden);
+    if (params.exclude_mine) items = items.filter((c) => !c.is_bookmarked && !c.is_applied);
+    if (params.only_new) items = items.filter((c) => c.is_new);
+    if (params.category && params.category !== '전체') items = items.filter((c) => c.category === params.category);
+    if (params.kind && params.kind !== '전체') items = items.filter((c) => c.kind === params.kind);
+    if (params.source && params.source !== '전체') {
+      items = items
+        .filter((c) => c.sources.some((s) => s.name === params.source))
+        .map((c) => ({ ...c, sources: [...c.sources].sort((a, b) => (b.name === params.source) - (a.name === params.source)) }));
     }
-    // Fallback: 백엔드 미연결 시 로컬 실제 데이터 기반 정밀 필터링, 정렬, 페이지네이션
-    let items = getLocalContests();
-    
-    // 카테고리 필터
-    if (params.category && params.category !== '전체') {
-      items = items.filter(c => c.category === params.category);
+    if (params.deadline_within !== undefined) {
+      const lim = Number(params.deadline_within);
+      items = items.filter((c) => c.dday !== null && c.dday >= 0 && c.dday <= lim);
     }
-    
-    // 검색어 필터 (search 또는 keyword)
-    const searchKw = (params.search || params.keyword || '').toLowerCase().trim();
-    if (searchKw) {
-      items = items.filter(c => 
-        (c.title || '').toLowerCase().includes(searchKw) || 
-        (c.organizer || '').toLowerCase().includes(searchKw) ||
-        (c.description || '').toLowerCase().includes(searchKw)
-      );
+    const kw = (params.search || '').toLowerCase().trim();
+    if (kw) {
+      const terms = kw.split(/\s+/);
+      items = items.filter((c) => {
+        const hay = `${c.title} ${c.organizer || ''} ${c.description || ''} ${c.target_type || ''}`.toLowerCase();
+        return terms.every((t) => hay.includes(t));
+      });
     }
 
-    // 정렬 (마감 임박순, 최신 등록순, 관심도순)
     const sortBy = params.sort_by || 'deadline';
-    if (sortBy === 'deadline') {
-      items.sort((a, b) => {
-        const da = a.dday >= 0 ? a.dday : 9999;
-        const db = b.dday >= 0 ? b.dday : 9999;
-        return da - db;
+    const ddayKey = (c) => (c.dday === null ? 99999 : c.dday);
+    if (sortBy === 'deadline') items.sort((a, b) => ddayKey(a) - ddayKey(b));
+    else if (sortBy === 'latest') items.sort((a, b) => (b.first_seen || '').localeCompare(a.first_seen || '') || ddayKey(a) - ddayKey(b));
+    else if (sortBy === 'popular') items.sort((a, b) => (b.sources.length - a.sources.length) || ((b.views || 0) - (a.views || 0)));
+    else if (sortBy === 'interest') {
+      items = items.map((c) => {
+        const { score, reasons } = scoreContest(c, prefs);
+        return { ...c, _score: score, matched_reasons: reasons };
       });
-    } else if (sortBy === 'latest') {
-      items.sort((a, b) => new Date(b.start_date || 0) - new Date(a.start_date || 0));
-    } else if (sortBy === 'interest') {
-      const prefs = getLocalPreferences();
-      items.sort((a, b) => {
-        const aMatch = prefs.categories.some(cat => a.category?.includes(cat)) ? 1 : 0;
-        const bMatch = prefs.categories.some(cat => b.category?.includes(cat)) ? 1 : 0;
-        return bMatch - aMatch;
-      });
+      items.sort((a, b) => b._score - a._score || ddayKey(a) - ddayKey(b));
     }
 
-    const enriched = items.map(c => enrichContestWithUserState(c, bookmarks, appsMap));
-
-    // 페이지네이션 슬라이스
     const page = Math.max(1, Number(params.page) || 1);
     const pageSize = Math.max(1, Number(params.page_size) || 12);
-    const total = enriched.length;
-    const startIdx = (page - 1) * pageSize;
-    const pagedItems = enriched.slice(startIdx, startIdx + pageSize);
-
     return {
-      total: total,
-      items: pagedItems,
-      page: page,
-      page_size: pageSize
+      total: items.length,
+      items: items.slice((page - 1) * pageSize, page * pageSize),
+      page,
+      page_size: pageSize,
     };
   },
 
   getRecommended: async (limit = 6) => {
-    const bookmarks = getLocalBookmarks();
-    const appsMap = getLocalApplications();
-    try {
-      const res = await api.get('/contests/recommended', { params: { limit } });
-      if (isValidJsonResponse(res) && Array.isArray(res.data)) {
-        return res.data.map(c => enrichContestWithUserState(c, bookmarks, appsMap));
-      }
-    } catch (e) {
-      console.warn('[ContestMate] Backend API unavailable, using fallback recommended:', e.message);
-    }
-    const prefs = getLocalPreferences();
-    let items = getLocalContests();
-    
-    // 관심 카테고리 매칭
-    const matched = items.filter(c => {
-      const catMatch = prefs.categories.some(cat => c.category?.includes(cat) || cat.includes(c.category));
-      const kwMatch = prefs.keywords.some(kw => c.title.toLowerCase().includes(kw.toLowerCase()));
-      return catMatch || kwMatch;
-    });
-
-    const pool = matched.length > 0 ? matched : items;
-    return pool.slice(0, limit).map(c => enrichContestWithUserState(c, bookmarks, appsMap));
+    const data = await loadData();
+    const state = userState();
+    const prefs = getPrefs();
+    return data.items
+      .map((c) => enrich(c, state))
+      .filter((c) => (c.dday === null || c.dday >= 0) && !c.is_hidden && !c.is_bookmarked && !c.is_applied)
+      .map((c) => {
+        const { score, reasons } = scoreContest(c, prefs);
+        return { ...c, _score: score, matched_reasons: reasons };
+      })
+      .filter((c) => c._score > 0)
+      .sort((a, b) => b._score - a._score || (a.dday ?? 9999) - (b.dday ?? 9999))
+      .slice(0, limit);
   },
 
   getContestDetail: async (id) => {
-    const bookmarks = getLocalBookmarks();
-    const appsMap = getLocalApplications();
-    try {
-      const res = await api.get(`/contests/${id}`);
-      if (isValidJsonResponse(res)) {
-        return enrichContestWithUserState(res.data, bookmarks, appsMap);
-      }
-    } catch {}
-    const items = getLocalContests();
-    const found = items.find(c => String(c.id) === String(id)) || items[0];
-    return found ? enrichContestWithUserState(found, bookmarks, appsMap) : found;
+    const data = await loadData();
+    const state = userState();
+    const sid = String(id);
+    const live = data.byId.get(sid);
+    if (live) return enrich(live, state);
+    const snap = getSnapshots()[sid];
+    return snap ? { ...enrich({ ...snap, id: sid }, state), is_archived: true } : null;
   },
 };
 
+// ───────────── 캘린더 ─────────────
+const ddayColor = (d) => (d <= 1 ? '#ef4444' : d <= 3 ? '#f97316' : d <= 7 ? '#eab308' : '#3b82f6');
+
 export const calendarApi = {
   getEvents: async (params = {}) => {
-    const bookmarks = getLocalBookmarks();
-    try {
-      const res = await api.get('/calendar/events', { params });
-      if (isValidJsonResponse(res) && Array.isArray(res.data)) {
-        return res.data
-          .filter(ev => {
-            if (params.bookmark_only) {
-              const cid = String(ev.extendedProps?.contest_id || ev.id);
-              return bookmarks.includes(cid);
-            }
-            return true;
-          })
-          .map(ev => {
-            const cid = String(ev.extendedProps?.contest_id || ev.id);
-            const isBm = bookmarks.includes(cid);
-            return {
-              ...ev,
-              extendedProps: {
-                ...ev.extendedProps,
-                is_bookmarked: isBm
-              }
-            };
-          });
-      }
-    } catch {}
-
-    let items = getLocalContests();
-
-    // Filter by bookmark_only
+    const data = await loadData();
+    const state = userState();
+    let items;
     if (params.bookmark_only) {
-      items = items.filter(c => bookmarks.includes(String(c.id)));
+      items = resolveMine(data, state.bookmarks, state);
+    } else {
+      items = data.items.map((c) => enrich(c, state)).filter((c) => !c.is_hidden);
+      // 마감된 북마크·접수 공모전도 달력에는 보이게
+      const extra = resolveMine(data, [...state.bookmarks, ...Object.keys(state.apps)], state).filter((c) => c.is_archived);
+      items = [...items, ...extra];
     }
-    // Filter by deadline_within
     if (params.deadline_within !== undefined) {
-      const limit = Number(params.deadline_within);
-      items = items.filter(c => c.dday >= 0 && c.dday <= limit);
+      const lim = Number(params.deadline_within);
+      items = items.filter((c) => c.dday !== null && c.dday >= 0 && c.dday <= lim);
     }
-    // Filter by category
     if (params.category && params.category !== '전체 분야' && params.category !== '전체') {
-      items = items.filter(c => c.category === params.category);
+      items = items.filter((c) => c.category === params.category);
     }
-
-    return items.map(c => {
-      const isBookmarked = bookmarks.includes(String(c.id));
-      let color = '#3b82f6';
-      if (c.dday <= 1) color = '#ef4444';
-      else if (c.dday <= 3) color = '#f97316';
-      else if (c.dday <= 7) color = '#eab308';
-
-      return {
-        id: c.id,
-        title: `[${c.dday >= 0 ? `D-${c.dday}` : '마감'}] ${c.title}`,
-        start: c.end_date,
-        allDay: true,
-        backgroundColor: color,
-        borderColor: color,
-        textColor: '#ffffff',
-        extendedProps: {
-          contest_id: c.id,
-          organizer: c.organizer,
-          category: c.category,
-          dday: c.dday,
-          is_bookmarked: isBookmarked,
-          source: c.source,
-          source_url: c.source_url
-        }
-      };
-    });
+    return items
+      .filter((c) => c.end_date)
+      .map((c) => {
+        const color = c.is_applied ? '#10b981' : c.dday < 0 ? '#94a3b8' : ddayColor(c.dday);
+        return {
+          id: c.id,
+          title: `${c.is_applied ? '✓ ' : c.is_bookmarked ? '★ ' : ''}${c.title}`,
+          start: c.end_date,
+          allDay: true,
+          backgroundColor: color,
+          borderColor: color,
+          textColor: '#ffffff',
+          extendedProps: {
+            contest_id: c.id,
+            organizer: c.organizer,
+            category: c.category,
+            dday: c.dday,
+            is_bookmarked: c.is_bookmarked,
+            is_applied: c.is_applied,
+            source: c.source,
+            source_url: c.source_url,
+          },
+        };
+      });
   },
+};
+
+// ───────────── 북마크 ─────────────
+const rememberSnapshot = async (id) => {
+  const data = await loadData();
+  const c = data.byId.get(String(id));
+  if (!c) return;
+  const snaps = getSnapshots();
+  snaps[String(id)] = toSnapshot(c);
+  setSnapshots(snaps);
 };
 
 export const bookmarkApi = {
   getBookmarks: async () => {
-    const localBookmarks = getLocalBookmarks();
-    const appsMap = getLocalApplications();
-    try {
-      const res = await api.get('/bookmarks');
-      if (isValidJsonResponse(res) && Array.isArray(res.data)) {
-        // Backend items normalization: could be { id, contest } or contest object
-        const serverBookmarks = res.data.map(item => {
-          const base = (item && item.contest && item.contest.title) ? item.contest : item;
-          return enrichContestWithUserState({ ...base, is_bookmarked: true }, [String(base.id)], appsMap);
-        });
-
-        // Merge any local bookmarked IDs that server might not have yet
-        const serverIds = new Set(serverBookmarks.map(c => String(c.id)));
-        const allLocal = getLocalContests();
-        const extraFromLocal = allLocal
-          .filter(c => localBookmarks.includes(String(c.id)) && !serverIds.has(String(c.id)))
-          .map(c => enrichContestWithUserState(c, localBookmarks, appsMap));
-
-        const merged = [...serverBookmarks, ...extraFromLocal];
-        saveLocalBookmarks(merged.map(c => String(c.id)));
-        return merged;
-      }
-    } catch (e) {
-      console.warn('[ContestMate] Backend bookmark API unavailable, using local bookmarks:', e.message);
-    }
-
-    // Local / Offline / Vercel fallback:
-    const allItems = getLocalContests();
-    return allItems
-      .filter(c => localBookmarks.includes(String(c.id)))
-      .map(c => enrichContestWithUserState(c, localBookmarks, appsMap));
+    const data = await loadData();
+    const state = userState();
+    return resolveMine(data, state.bookmarks, state);
   },
-
   addBookmark: async (contestId) => {
-    const cId = String(contestId);
-    const bookmarks = getLocalBookmarks();
-    if (!bookmarks.includes(cId)) {
-      bookmarks.push(cId);
-      saveLocalBookmarks(bookmarks);
-    }
-    try {
-      await api.post(`/bookmarks/${contestId}`);
-    } catch {}
+    const id = String(contestId);
+    setBookmarkIds([...getBookmarkIds(), id]);
+    await rememberSnapshot(id);
     return { status: 'success', is_bookmarked: true };
   },
-
   removeBookmark: async (contestId) => {
-    const cId = String(contestId);
-    const bookmarks = getLocalBookmarks().filter(id => id !== cId);
-    saveLocalBookmarks(bookmarks);
-    try {
-      await api.delete(`/bookmarks/${contestId}`);
-    } catch {}
+    const id = String(contestId);
+    setBookmarkIds(getBookmarkIds().filter((x) => x !== id));
     return { status: 'success', is_bookmarked: false };
   },
 };
 
+// ───────────── 접수 완료 ─────────────
 export const applicationApi = {
   getApplications: async () => {
-    const localApps = getLocalApplications();
-    const localBookmarks = getLocalBookmarks();
-    try {
-      const res = await api.get('/applications');
-      if (isValidJsonResponse(res) && Array.isArray(res.data)) {
-        const serverApps = res.data
-          .map(item => {
-            const base = (item && item.contest && item.contest.title) ? item.contest : item;
-            if (!base || !base.id) return null;
-            const cid = String(base.id);
-            const appInfo = {
-              contest_id: cid,
-              status: item.status || 'applied',
-              applied_at: item.applied_at || localApps[cid]?.applied_at || new Date().toISOString(),
-              memo: item.memo ?? localApps[cid]?.memo ?? '',
-            };
-            localApps[cid] = appInfo;
-            return {
-              ...base,
-              is_bookmarked: localBookmarks.includes(cid),
-              is_applied: true,
-              applied_at: appInfo.applied_at,
-              application_memo: appInfo.memo,
-            };
-          })
-          .filter(Boolean);
-
-        const serverIds = new Set(serverApps.map(c => String(c.id)));
-        const allLocal = getLocalContests();
-        const extraFromLocal = allLocal
-          .filter(c => localApps[String(c.id)] && !serverIds.has(String(c.id)))
-          .map(c => enrichContestWithUserState(c, localBookmarks, localApps));
-
-        saveLocalApplications(localApps);
-        return [...serverApps, ...extraFromLocal].sort(
-          (a, b) => new Date(b.applied_at || 0) - new Date(a.applied_at || 0)
-        );
-      }
-    } catch (e) {
-      console.warn('[ContestMate] Backend application API unavailable, using local applications:', e.message);
-    }
-
-    const allItems = getLocalContests();
-    return allItems
-      .filter(c => Boolean(localApps[String(c.id)]))
-      .map(c => enrichContestWithUserState(c, localBookmarks, localApps))
-      .sort((a, b) => new Date(b.applied_at || 0) - new Date(a.applied_at || 0));
+    const data = await loadData();
+    const state = userState();
+    return resolveMine(data, Object.keys(state.apps), state).sort(
+      (a, b) => new Date(b.applied_at || 0) - new Date(a.applied_at || 0),
+    );
   },
-
   addApplication: async (contestId, memo = '') => {
-    const cId = String(contestId);
-    const apps = getLocalApplications();
-    const existing = apps[cId];
-    const appliedAt = existing?.applied_at || new Date().toISOString();
-    apps[cId] = {
-      contest_id: cId,
+    const id = String(contestId);
+    const apps = getApps();
+    const prev = apps[id];
+    apps[id] = {
+      contest_id: id,
       status: 'applied',
-      applied_at: appliedAt,
-      memo: memo || existing?.memo || '',
+      applied_at: prev?.applied_at || new Date().toISOString(),
+      memo: memo || prev?.memo || '',
     };
-    saveLocalApplications(apps);
-    try {
-      await api.post(`/applications/${contestId}`, { memo: apps[cId].memo });
-    } catch {}
-    return { status: 'success', is_applied: true, applied_at: appliedAt, memo: apps[cId].memo };
+    setApps(apps);
+    await rememberSnapshot(id);
+    return { status: 'success', is_applied: true, applied_at: apps[id].applied_at, memo: apps[id].memo };
   },
-
   updateMemo: async (contestId, memo) => {
-    const cId = String(contestId);
-    const apps = getLocalApplications();
-    const appliedAt = apps[cId]?.applied_at || new Date().toISOString();
-    apps[cId] = {
-      contest_id: cId,
+    const id = String(contestId);
+    const apps = getApps();
+    apps[id] = {
+      contest_id: id,
       status: 'applied',
-      applied_at: appliedAt,
+      applied_at: apps[id]?.applied_at || new Date().toISOString(),
       memo: memo || '',
     };
-    saveLocalApplications(apps);
-    try {
-      await api.patch(`/applications/${contestId}`, { memo: memo || '' });
-    } catch {}
+    setApps(apps);
     return { status: 'success', memo: memo || '' };
   },
-
   removeApplication: async (contestId) => {
-    const cId = String(contestId);
-    const apps = getLocalApplications();
-    delete apps[cId];
-    saveLocalApplications(apps);
-    try {
-      await api.delete(`/applications/${contestId}`);
-    } catch {}
+    const apps = getApps();
+    delete apps[String(contestId)];
+    setApps(apps);
     return { status: 'success', is_applied: false };
   },
 };
 
+// ───────────── 관심 없음(숨기기) ─────────────
+export const hiddenApi = {
+  hide: async (id) => setHidden([...getHidden(), String(id)]),
+  unhide: async (id) => setHidden(getHidden().filter((x) => x !== String(id))),
+  count: () => getHidden().length,
+  clear: async () => setHidden([]),
+};
+
+// ───────────── 설정 ─────────────
+function getPrefs() {
+  const saved = read(KEYS.preferences, null);
+  return { ...DEFAULT_PREFS, ...(saved || {}) };
+}
 export const preferenceApi = {
-  getPreferences: async () => {
-    try {
-      const res = await api.get('/preferences');
-      if (isValidJsonResponse(res)) return res.data;
-    } catch {}
-    return getLocalPreferences();
-  },
-
+  getPreferences: async () => getPrefs(),
   updatePreferences: async (data) => {
-    try {
-      const res = await api.put('/preferences', data);
-      if (isValidJsonResponse(res)) return res.data;
-    } catch {}
-    localStorage.setItem('contestmate_preferences', JSON.stringify(data));
-    return data;
+    const next = { ...getPrefs(), ...data };
+    write(KEYS.preferences, next);
+    return next;
   },
 };
 
-export const notificationApi = {
-  getHistory: async () => {
-    try {
-      const res = await api.get('/notifications/history');
-      if (isValidJsonResponse(res) && Array.isArray(res.data)) return res.data;
-    } catch {}
-    return [
-      {
-        id: 'notif_1',
-        title: '신규 맞춤 공모전 알림',
-        message: '회원님의 관심 분야인 [IT / 개발] 신규 공모전이 5건 등록되었습니다.',
-        sent_at: new Date().toISOString(),
-        status: 'SENT'
-      }
-    ];
-  },
-  sendTest: async (data) => {
-    try {
-      const res = await api.post('/notifications/test', data);
-      if (isValidJsonResponse(res)) return res.data;
-    } catch {}
-    return { status: 'success', message: '테스트 알림이 전송되었습니다.' };
-  },
-};
-
-export const adminApi = {
-  getStatus: async () => {
-    try {
-      const res = await api.get('/admin/collector-status');
-      if (isValidJsonResponse(res)) return res.data;
-    } catch {}
+// ───────────── 내 기록 백업 / 복원 ─────────────
+export const backupApi = {
+  exportData: () => ({
+    app: 'ContestMate',
+    version: 2,
+    exported_at: new Date().toISOString(),
+    bookmarks: getBookmarkIds(),
+    applications: getApps(),
+    snapshots: getSnapshots(),
+    hidden: getHidden(),
+    preferences: getPrefs(),
+  }),
+  // 기존 기록은 지우지 않고 합친다
+  importData: (obj) => {
+    if (!obj || obj.app !== 'ContestMate') throw new Error('ContestMate 백업 파일이 아닙니다.');
+    setBookmarkIds([...getBookmarkIds(), ...(obj.bookmarks || [])]);
+    setApps({ ...(obj.applications || {}), ...getApps() });
+    setSnapshots({ ...(obj.snapshots || {}), ...getSnapshots() });
+    setHidden([...getHidden(), ...(obj.hidden || [])]);
+    if (obj.preferences) write(KEYS.preferences, { ...getPrefs(), ...obj.preferences });
     return {
-      status: 'active',
-      total_contests: 100,
-      sources: {
-        '위비티': { status: 'SUCCESS', count: 60 },
-        '링커리어': { status: 'SUCCESS', count: 40 }
-      }
+      bookmarks: (obj.bookmarks || []).length,
+      applications: Object.keys(obj.applications || {}).length,
     };
   },
-  collectNow: async () => {
-    try {
-      const res = await api.post('/admin/collect-now');
-      if (isValidJsonResponse(res)) return res.data;
-    } catch {}
-    return { status: 'success', collected_count: 100 };
-  },
 };
-
-export default api;

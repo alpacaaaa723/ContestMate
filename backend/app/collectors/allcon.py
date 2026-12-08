@@ -2,7 +2,7 @@ import re
 from typing import List, Dict, Any
 from datetime import datetime, timedelta
 from bs4 import BeautifulSoup
-from app.collectors.base import BaseCollector
+from app.collectors.base import BaseCollector, make_item
 
 
 class AllconCollector(BaseCollector):
@@ -56,11 +56,11 @@ class AllconCollector(BaseCollector):
             if len(e_y) == 2:
                 e_y = f"20{e_y}"
             end_date = f"{e_y}-{e_m.zfill(2)}-{e_d.zfill(2)}"
-            return today.strftime("%Y-%m-%d"), end_date
+            return None, end_date
 
-        return today.strftime("%Y-%m-%d"), (today + timedelta(days=14)).strftime("%Y-%m-%d")
+        return None, None
 
-    async def collect(self, limit: int = 80) -> List[Dict[str, Any]]:
+    async def collect(self, limit: int = 300) -> List[Dict[str, Any]]:
         results: List[Dict[str, Any]] = []
         seen_ids = set()
         api_url = f"{self.base_url}/page/ajax.contest_list.php"
@@ -76,7 +76,7 @@ class AllconCollector(BaseCollector):
             if len(results) >= limit:
                 break
 
-            for page in range(1, 6):
+            for page in range(1, 11):
                 if len(results) >= limit:
                     break
 
@@ -131,23 +131,21 @@ class AllconCollector(BaseCollector):
                         # 날짜
                         date_raw = row.get("cl_date", "")
                         start_date, end_date = self._parse_date(date_raw)
+                        if not end_date or end_date < datetime.now().strftime("%Y-%m-%d"):
+                            continue
 
                         source_url = f"{self.base_url}/view/contest/{srl}"
-                        thumbnail_url = f"{self.base_url}/images/common/logo.png"
-
-                        results.append({
-                            "title": title,
-                            "organizer": host,
-                            "category": category,
-                            "target_type": "대학생, 일반인",
-                            "description": f"{title} - 올콘(All-con) 등록 공모전 공고 (주최: {host})",
-                            "prize": "상세 공고 참조",
-                            "start_date": start_date,
-                            "end_date": end_date,
-                            "source": "올콘",
-                            "source_url": source_url,
-                            "thumbnail_url": thumbnail_url
-                        })
+                        results.append(make_item(
+                            title=title,
+                            organizer=row.get("cl_host", "").strip(),
+                            category=category,
+                            kind="대외활동" if t_type == 2 else None,
+                            description=f"분야: {cate_text}" if cate_text else None,
+                            start_date=start_date,
+                            end_date=end_date,
+                            source=self.source_name,
+                            source_url=source_url,
+                        ))
                         added_in_page += 1
 
                     if added_in_page == 0:

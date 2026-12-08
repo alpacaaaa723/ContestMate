@@ -1,4 +1,6 @@
+import json
 import uuid
+from pathlib import Path
 from typing import List, Dict, Any
 from datetime import datetime, date, timedelta
 from app.collectors.wevity import WevityCollector
@@ -8,89 +10,27 @@ from app.collectors.contestkorea import ContestkoreaCollector
 from app.collectors.allcon import AllconCollector
 from app.collectors.campuspick import CampuspickCollector
 from app.collectors.devevent import DevEventCollector
+from app.collectors.thinkyou import ThinkyouCollector
 from app.core.database import get_supabase_client, local_db
 
-# 초기 부트스트랩 데이터 (실제 공개 공모전 형태의 고품질 기본 데이터)
-DEFAULT_SEED_CONTESTS = [
-    {
-        "title": "2026 대한민국 생성형 AI 서비스 개발 해커톤",
-        "organizer": "과학기술정보통신부 / 정보통신산업진흥원",
-        "category": "AI / 인공지능",
-        "target_type": "대학생, 대학원생, 일반인",
-        "description": "생성형 AI 모델 및 LLM을 활용한 실생활 문제 해결 서비스 개발 대회",
-        "prize": "대상 1,000만원 등 총 3,500만원",
-        "start_date": datetime.now().strftime("%Y-%m-%d"),
-        "end_date": (datetime.now() + timedelta(days=2)).strftime("%Y-%m-%d"),
-        "source": "위비티",
-        "source_url": "https://www.wevity.com/?c=find&s=1&gbn=view&ix=ai_hackathon_2026",
-        "thumbnail_url": "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=600&auto=format&fit=crop&q=80"
-    },
-    {
-        "title": "제4회 전국 대학생 IT/웹 오픈소스 개발 경진대회",
-        "organizer": "한국소프트웨어산업협회",
-        "category": "IT / 개발",
-        "target_type": "대학생",
-        "description": "클라우드 및 마이크로서비스 기반 실무형 오픈소스 솔루션 기획 및 개발",
-        "prize": "대상 500만원 및 네이버클라우드 채용 우대",
-        "start_date": datetime.now().strftime("%Y-%m-%d"),
-        "end_date": (datetime.now() + timedelta(days=5)).strftime("%Y-%m-%d"),
-        "source": "씽굿",
-        "source_url": "https://www.thinkcontest.com/Contest/CateProc.html?id=oss_2026",
-        "thumbnail_url": "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=600&auto=format&fit=crop&q=80"
-    },
-    {
-        "title": "2026 청년 창업 아이디어 챌린지 및 사업화 지원",
-        "organizer": "중소벤처기업부 / 창업진흥원",
-        "category": "창업",
-        "target_type": "청년, 대학생, 예비창업자",
-        "description": "혁신 비즈니스 모델 발굴 및 초기 시제품 제작 지원금 5,000만원",
-        "prize": "사업화 지원금 최대 5,000만원",
-        "start_date": datetime.now().strftime("%Y-%m-%d"),
-        "end_date": (datetime.now() + timedelta(days=12)).strftime("%Y-%m-%d"),
-        "source": "링커리어",
-        "source_url": "https://linkareer.com/activity/startup_challenge_2026",
-        "thumbnail_url": "https://images.unsplash.com/photo-1559136555-9303baea8ebd?w=600&auto=format&fit=crop&q=80"
-    },
-    {
-        "title": "글로벌 소셜임팩트 브랜딩 & UI/UX 디자인 공모전",
-        "organizer": "한국디자인진흥원",
-        "category": "디자인",
-        "target_type": "대학생, 일반인",
-        "description": "친환경/사회혁신 브랜딩 비주얼 아이덴티티 및 모바일 앱 UI/UX 디자인",
-        "prize": "총 상금 1,500만원",
-        "start_date": datetime.now().strftime("%Y-%m-%d"),
-        "end_date": (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d"),
-        "source": "위비티",
-        "source_url": "https://www.wevity.com/?c=find&s=1&gbn=view&ix=design_impact_2026",
-        "thumbnail_url": "https://images.unsplash.com/photo-1561070791-2526d30994b5?w=600&auto=format&fit=crop&q=80"
-    },
-    {
-        "title": "제7회 대학생 디지털 마케팅 & 숏폼 영상 기획전",
-        "organizer": "한국마케팅학회",
-        "category": "마케팅",
-        "target_type": "대학생, 취업준비생",
-        "description": "Z세대 대상 바이럴 마케팅 전략 수립 및 숏폼 영상 제작 공모",
-        "prize": "대상 300만원 및 인턴십 기회",
-        "start_date": datetime.now().strftime("%Y-%m-%d"),
-        "end_date": (datetime.now() + timedelta(days=8)).strftime("%Y-%m-%d"),
-        "source": "씽굿",
-        "source_url": "https://www.thinkcontest.com/Contest/CateProc.html?id=marketing_2026",
-        "thumbnail_url": "https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=600&auto=format&fit=crop&q=80"
-    },
-    {
-        "title": "2026 빅데이터 기반 도시문제 해결 기획 / 아이디어 공모전",
-        "organizer": "서울디지털재단",
-        "category": "기획 / 아이디어",
-        "target_type": "제한없음",
-        "description": "공공 공공데이터를 융합한 스마트 시티 솔루션 정책 아이디어",
-        "prize": "서울시장상 및 총 2,000만원",
-        "start_date": datetime.now().strftime("%Y-%m-%d"),
-        "end_date": datetime.now().strftime("%Y-%m-%d"), # 오늘 마감
-        "source": "링커리어",
-        "source_url": "https://linkareer.com/activity/smartcity_ideas_2026",
-        "thumbnail_url": "https://images.unsplash.com/photo-1519389950473-47ba0277781c?w=600&auto=format&fit=crop&q=80"
-    }
-]
+# 초기 데이터: 수집 스크립트(scripts/build_contests.py)가 만든 실제 공모전 목록을 그대로 사용
+# (예전의 가짜 예시 공모전은 제거)
+_DATA_FILE = Path(__file__).resolve().parents[3] / "frontend" / "public" / "data" / "contests.json"
+
+
+def load_seed_contests() -> List[Dict[str, Any]]:
+    try:
+        items = json.loads(_DATA_FILE.read_text(encoding="utf-8")).get("items", [])
+    except Exception:
+        return []
+    keep = ["title", "organizer", "category", "target_type", "description", "prize",
+            "start_date", "end_date", "source", "source_url", "thumbnail_url"]
+    dates = {"start_date", "end_date"}
+    return [{k: (it.get(k) or (None if k in dates else "")) for k in keep} for it in items]
+
+
+DEFAULT_SEED_CONTESTS = load_seed_contests()
+
 
 class CollectorRunner:
     """
@@ -105,6 +45,7 @@ class CollectorRunner:
             DevEventCollector(),
             ContestkoreaCollector(),
             ThinkgoodCollector(),
+            ThinkyouCollector(),
         ]
 
     def _save_contests(self, items: List[Dict[str, Any]]) -> int:
