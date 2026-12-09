@@ -129,7 +129,7 @@ const CalendarPage = () => {
         <div className="flex items-center gap-2 overflow-x-auto pt-2 border-t border-slate-100 scrollbar-none">
           <button
             onClick={() => setFilterType('all')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
               filterType === 'all'
                 ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
                 : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
@@ -140,7 +140,7 @@ const CalendarPage = () => {
 
           <button
             onClick={() => setFilterType('bookmark')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
               filterType === 'bookmark'
                 ? 'bg-amber-500 text-white shadow-md shadow-amber-500/20'
                 : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
@@ -152,7 +152,7 @@ const CalendarPage = () => {
 
           <button
             onClick={() => setFilterType('urgent')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
               filterType === 'urgent'
                 ? 'bg-rose-500 text-white shadow-md shadow-rose-500/20'
                 : 'bg-slate-50 text-slate-600 hover:bg-slate-100'

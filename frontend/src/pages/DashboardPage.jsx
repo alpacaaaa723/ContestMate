@@ -120,11 +120,11 @@ const DashboardPage = () => {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
         {statCards.map(({ label, value, icon: Icon, tone, to }) => (
           <Link key={label} to={to} className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-3 hover:border-blue-300 transition">
-            <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${tone}`}>
+            <div className={`w-9 h-9 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center shrink-0 ${tone}`}>
               <Icon className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold text-slate-400 truncate">{label}</p>
+              <p className="text-[11px] font-semibold text-slate-400 leading-snug break-keep">{label}</p>
               <h3 className="text-xl sm:text-2xl font-black text-slate-900">{loading ? '–' : `${value.toLocaleString()}개`}</h3>
             </div>
           </Link>

@@ -66,3 +66,24 @@ body {
   border-color: #64748b !important;
   opacity: 0.75;
 }
+
+/* 휴대폰: 캘린더 위쪽 버튼 줄 정리 (제목은 윗줄, 버튼은 아랫줄 양쪽) */
+@media (max-width: 640px) {
+  .fc .fc-header-toolbar {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .fc .fc-header-toolbar .fc-toolbar-chunk:nth-child(2) {
+    order: -1;
+    width: 100%;
+    text-align: center;
+  }
+  .fc .fc-toolbar-title {
+    font-size: 1.1rem !important;
+  }
+  .fc .fc-button {
+    padding: 0.3rem 0.6rem;
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+}
