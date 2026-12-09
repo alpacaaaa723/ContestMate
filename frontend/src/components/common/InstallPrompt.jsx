@@ -101,7 +101,7 @@ export default function InstallPrompt() {
                 <span className="text-[10px] bg-indigo-500/30 text-indigo-300 font-medium px-1.5 py-0.5 rounded-full border border-indigo-400/30">PWA</span>
               </h4>
               <p className="text-xs text-slate-300 mt-0.5">
-                바탕화면 / 홈 화면에 앱으로 추가하고 마감 알림을 받으세요!
+                바탕화면 / 홈 화면에 추가하고 마감일을 한눈에 챙기세요!
               </p>
             </div>
           </div>

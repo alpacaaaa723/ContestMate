@@ -1,7 +1,7 @@
 {
-  "name": "ContestMate - 공모전 통합 알림 & 캘린더",
+  "name": "ContestMate - 공모전 모아보기 & 마감 캘린더",
   "short_name": "ContestMate",
-  "description": "국내 주요 공모전 및 대외활동 실시간 맞춤 추천과 D-day 마감 캘린더",
+  "description": "공모전 사이트 8곳을 매일 모아 맞춤 추천과 D-day 마감 캘린더로 관리",
   "start_url": "/",
   "id": "/",
   "display": "standalone",
