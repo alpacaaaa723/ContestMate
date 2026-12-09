@@ -1,89 +1,86 @@
-# ContestMate 배포 및 운영 가이드 (Deployment Guide)
+# ContestMate 배포·운영 가이드
 
-본 문서는 ContestMate의 프론트엔드(Vercel), 백엔드(Render / Railway), 데이터베이스(Supabase) 배포 방법과 환경변수 설정 가이드를 다룹니다.
+ContestMate는 서버와 데이터베이스 없이 **Vercel(화면)** 과 **GitHub Actions(매일 데이터 업데이트)** 두 가지로만 운영합니다.
+환경변수나 API 키는 필요 없습니다.
 
----
-
-## 1. Supabase 데이터베이스 설정
-
-1. [Supabase](https://supabase.com)에 로그인 후 신규 프로젝트를 생성합니다.
-2. 좌측 메뉴의 **SQL Editor**로 이동합니다.
-3. 다음 마이그레이션 파일들을 순서대로 복사하여 실행합니다:
-   - [supabase/migrations/20261117_000001_initial_schema.sql](file:///c:/Users/jinwoo/OneDrive/Desktop/contest/supabase/migrations/20261117_000001_initial_schema.sql)
-   - [supabase/migrations/20261117_000002_rls_policies.sql](file:///c:/Users/jinwoo/OneDrive/Desktop/contest/supabase/migrations/20261117_000002_rls_policies.sql)
-4. **Project Settings > API**에서 다음 키를 복사합니다:
-   - `Project URL`
-   - `anon public key`
-   - `service_role secret key`
-   - `JWT Secret`
+- 배포 주소: https://contest-mate.vercel.app
+- 저장소: GitHub `ContestMate` (`main` 브랜치)
 
 ---
 
-## 2. Telegram Bot API 설정
+## 1. 화면 배포 (Vercel)
 
-1. 텔레그램 앱에서 `@BotFather`를 검색합니다.
-2. `/newbot` 명령어를 입력하고 봇 이름과 사용자명을 입력합니다.
-3. 발급된 **HTTP API 토큰**(`TELEGRAM_BOT_TOKEN`)을 복사합니다.
-4. 사용자는 봇을 시작(`/start`)한 후 자신의 Chat ID(`@userinfobot` 등 활용)를 ContestMate [맞춤 설정] 페이지에 입력하면 알림 연동이 완료됩니다.
+처음 한 번만 설정하면, 이후에는 `main`에 푸시될 때마다 자동으로 다시 배포됩니다.
 
----
-
-## 3. 백엔드 배포 (Render 또는 Railway)
-
-### Option A: Render
-1. [Render Dashboard](https://dashboard.render.com/)에서 **New > Web Service** 선택.
-2. GitHub 저장소 연결 후 `Root Directory`를 `backend`로 지정.
-3. 빌드 및 시작 명령어:
-   - **Build Command**: `pip install -r requirements.txt`
-   - **Start Command**: `uvicorn main:app --host 0.0.0.0 --port $PORT`
-4. **Environment Variables** 설정:
-   ```env
-   ENVIRONMENT=production
-   SUPABASE_URL=https://your-project.supabase.co
-   SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
-   SUPABASE_JWT_SECRET=your-jwt-secret
-   TELEGRAM_BOT_TOKEN=your-telegram-bot-token
-   BACKEND_CORS_ORIGINS=["https://contestmate.vercel.app"]
-   ```
-
-### Option B: Railway
-1. [Railway](https://railway.app/) 대시보드에서 **Deploy from GitHub repo** 선택.
-2. Root Directory를 `backend`로 설정.
-3. `backend/Dockerfile`이 자동으로 감지되어 컨테이너로 빌드 및 실행됩니다.
+1. [Vercel](https://vercel.com/)에서 **Add New > Project** → 저장소 선택
+2. **Root Directory**: `frontend`
+3. Framework Preset: **Vite** (`frontend/vercel.json`에 빌드 명령 `npm run build`, 출력 폴더 `dist`, 모든 경로를 `index.html`로 보내는 설정이 들어 있음)
+4. 환경변수: 없음
+5. **Deploy**
 
 ---
 
-## 4. 프론트엔드 배포 (Vercel)
+## 2. 매일 데이터 업데이트 (GitHub Actions)
 
-1. [Vercel Dashboard](https://vercel.com/)에서 **Add New > Project** 선택.
-2. 저장소 선택 후 **Root Directory**를 `frontend`로 지정.
-3. Framework Preset: **Vite** 선택.
-4. **Environment Variables** 설정:
-   ```env
-   VITE_SUPABASE_URL=https://your-project.supabase.co
-   VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
-   VITE_API_BASE_URL=https://your-backend.onrender.com/api
-   ```
-5. **Deploy** 버튼 클릭.
+`.github/workflows/update-contests.yml`이 매일 **06:00 KST**(UTC 21:00)에 실행됩니다.
+
+1. Python 3.12에 `httpx`, `beautifulsoup4` 설치
+2. `python backend/scripts/build_contests.py` 실행 → `frontend/public/data/contests.json` 갱신
+3. 파일이 바뀌었으면 `contestmate-bot` 이름으로 커밋·푸시 → Vercel이 자동 배포
+
+### 필요한 저장소 설정
+
+- **Settings > Actions > General > Workflow permissions**: *Read and write permissions* (워크플로가 커밋을 푸시해야 함. 워크플로 파일에도 `permissions: contents: write`가 있음)
+
+### 손으로 실행하기
+
+GitHub 저장소 → **Actions** 탭 → "공모전 데이터 매일 업데이트" → **Run workflow**
+
+### 주의할 점
+
+- GitHub의 예약 실행은 몇 분~몇 시간 늦거나, 붐비는 시간에는 건너뛸 때가 있습니다. 하루 이상 데이터가 안 바뀌면 Actions 탭에서 실행 기록을 확인하고 손으로 한 번 돌려 주세요.
+- 저장소에 60일 동안 활동이 없으면 GitHub가 예약 실행을 자동으로 끕니다. 데이터 커밋이 매일 생기므로 보통은 문제없지만, 꺼졌다면 Actions 탭에서 다시 켜면 됩니다.
+- 실행 결과의 `sources` 항목에 사이트별 수집 건수와 오류가 남습니다. 특정 사이트가 계속 0건이면 그 사이트 구조가 바뀐 것이므로 `backend/app/collectors/`의 해당 수집기를 고쳐야 합니다.
 
 ---
 
-## 5. 로컬 개발 환경 실행 방법
+## 3. 로컬에서 실행
 
-### 백엔드 실행 (Terminal 1)
+### 데이터 새로 만들기
+
 ```bash
 cd backend
-# 가상환경 활성화 후
-pip install -r requirements.txt
-uvicorn main:app --reload --port 8000
+pip install httpx beautifulsoup4
+python scripts/build_contests.py
 ```
-- API 문서: http://localhost:8000/docs
-- 헬스체크: http://localhost:8000/health
 
-### 프론트엔드 실행 (Terminal 2)
+결과는 `frontend/public/data/contests.json`에 저장되고, 사이트별 수집 건수와 오류가 화면에 출력됩니다.
+
+### 화면 띄우기
+
 ```bash
 cd frontend
 npm install
-npm run dev
+npm run dev        # http://localhost:5173
 ```
-- 웹 접속: http://localhost:5173
+
+배포 전 확인은 `npm run build`로 빌드가 되는지 보면 됩니다.
+
+---
+
+## 4. 옛 ID 대응표 (필요할 때만)
+
+예전 버전 앱(`contest_0001` 형식 ID)을 쓰던 사용자의 북마크를 새 ID로 옮기기 위한 `frontend/public/data/legacy-map.json`은 이미 만들어져 있습니다.
+다시 만들어야 할 때만 아래를 실행합니다.
+
+```bash
+cd backend
+python scripts/make_legacy_map.py
+```
+
+---
+
+## 5. 쓰지 않는 서버 설정
+
+`backend/Dockerfile`, `Procfile`, `render.yaml`, `supabase/migrations/`, `.env.example`은 처음 설계했던 FastAPI + Supabase + 텔레그램 알림 구조용입니다.
+지금 배포된 앱은 이것들을 쓰지 않으므로 Render·Railway·Supabase 설정은 필요 없습니다.
