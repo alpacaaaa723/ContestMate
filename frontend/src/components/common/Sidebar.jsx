@@ -23,7 +23,12 @@ const navItems = [
 
 export const Logo = () => (
   <div className="flex items-center gap-2">
-    <span className="w-6 h-6 rounded-md bg-ink text-white text-[13px] font-bold flex items-center justify-center leading-none">C</span>
+    {/* 앱 아이콘과 같은 모양 (public/icons) */}
+    <svg viewBox="0 0 24 24" className="w-6 h-6 shrink-0" aria-hidden>
+      <rect width="24" height="24" rx="5.4" fill="#18181B" />
+      <path d="M15.16 15.77A4.92 4.92 0 1 1 15.16 8.23" fill="none" stroke="#fff" strokeWidth="2.16" strokeLinecap="round" />
+      <circle cx="16.92" cy="12" r="0.67" fill="#fff" />
+    </svg>
     <span className="font-bold text-[15px] tracking-snug text-zinc-900">ContestMate</span>
   </div>
 );

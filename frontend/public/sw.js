@@ -1,12 +1,14 @@
 // ContestMate Service Worker - PWA Support
 // v2: 공모전 데이터(/data/)와 페이지 HTML은 '네트워크 우선' → 새 배포·새 데이터가 바로 보임
-const CACHE_NAME = 'contestmate-cache-v2';
+const CACHE_NAME = 'contestmate-cache-v3'; // v3: 새 앱 아이콘
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
+  '/icons/icon-maskable-192.png',
+  '/icons/icon-maskable-512.png',
   '/icons/apple-touch-icon.png',
   '/icons/favicon.png'
 ];
