@@ -12,7 +12,8 @@ class LinkareerCollector(BaseCollector):
       제목·주최·마감 시각(recruitCloseAt)·썸네일을 읽음
     """
 
-    LISTS = [("contest", "공모전", 12), ("activity", "대외활동", 3)]
+    # 공모전 목록은 끝(빈 쪽)까지, 대외활동은 수가 아주 많아(40쪽+) 최근 10쪽만
+    LISTS = [("contest", "공모전", 40), ("activity", "대외활동", 10)]
 
     def __init__(self):
         super().__init__(source_name="링커리어", base_url="https://linkareer.com")
@@ -52,23 +53,24 @@ class LinkareerCollector(BaseCollector):
             ))
         return out, rows
 
-    async def collect(self, limit: int = 300) -> List[Dict[str, Any]]:
+    async def collect(self, limit: int = 800) -> List[Dict[str, Any]]:
         results: List[Dict[str, Any]] = []
         seen: set = set()
         for path, kind, max_pages in self.LISTS:
             for page in range(1, max_pages + 1):
                 if len(results) >= limit:
                     break
+                resp = await self.get_page(f"{self.base_url}/list/{path}?page={page}")
+                if resp is None:
+                    print(f"[Linkareer] {path} page {page} 건너뜀")
+                    continue
                 try:
-                    resp = await self.client.get(f"{self.base_url}/list/{path}?page={page}")
-                    if resp.status_code != 200:
-                        break
                     items, rows = self._parse(resp.text, kind, seen)
-                    results.extend(items)
-                    if rows == 0:
-                        break
                 except Exception as e:
-                    print(f"[Linkareer] {path} page {page} error: {e}")
+                    print(f"[Linkareer] {path} page {page} 해석 실패: {e}")
+                    continue
+                results.extend(items)
+                if rows == 0:
                     break
                 await self.pause()
         print(f"[Linkareer] {len(results)}개 수집")

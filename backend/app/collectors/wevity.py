@@ -56,22 +56,30 @@ class WevityCollector(BaseCollector):
             ))
         return out
 
-    async def collect(self, limit: int = 300) -> List[Dict[str, Any]]:
+    # 목록 뒤쪽은 마감된 공고 사이에 진행 중인 공고가 드문드문 섞여 있어서
+    # 진행 중 공고가 없는 쪽이 이만큼 연달아 나와야 멈춤
+    EMPTY_PAGES_TO_STOP = 3
+    MAX_PAGES = 40
+
+    async def collect(self, limit: int = 500) -> List[Dict[str, Any]]:
         results: List[Dict[str, Any]] = []
         seen: set = set()
-        for page in range(1, 31):
+        empty_run = 0
+        for page in range(1, self.MAX_PAGES + 1):
             if len(results) >= limit:
                 break
-            try:
-                resp = await self.client.get(f"{self.base_url}/?c=find&s=1&gp={page}")
-                if resp.status_code != 200:
-                    break
+            resp = await self.get_page(f"{self.base_url}/?c=find&s=1&gp={page}")
+            if resp is None:
+                # 한 쪽을 못 읽어도 다음 쪽은 계속 시도
+                print(f"[Wevity] page {page} 건너뜀")
+                empty_run += 1
+            else:
                 items = self._parse_page(resp.text, seen)
-                if not items and page > 1:
-                    break
+                if not BeautifulSoup(resp.text, "html.parser").select(".list li:not(.top)"):
+                    break  # 목록 자체가 끝남
                 results.extend(items)
-            except Exception as e:
-                print(f"[Wevity] page {page} error: {e}")
+                empty_run = 0 if items else empty_run + 1
+            if empty_run >= self.EMPTY_PAGES_TO_STOP:
                 break
             await self.pause()
         print(f"[Wevity] {len(results)}개 수집")

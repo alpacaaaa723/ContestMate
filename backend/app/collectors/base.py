@@ -153,6 +153,21 @@ class BaseCollector(ABC):
     async def pause(self):
         await asyncio.sleep(self.request_delay)
 
+    async def get_page(self, url: str, tries: int = 3) -> Optional[httpx.Response]:
+        """GET을 몇 번 다시 시도. 잠깐 막히거나(429·5xx) 시간 초과여도 쪽 하나 때문에 수집 전체가 멈추지 않게 함.
+        끝내 실패하면 None."""
+        for attempt in range(tries):
+            try:
+                resp = await self.client.get(url)
+                if resp.status_code == 200:
+                    return resp
+                if resp.status_code not in (429, 500, 502, 503, 504):
+                    return None
+            except httpx.HTTPError as e:
+                print(f"[{self.source_name}] {url} 시도 {attempt + 1} 실패: {e}")
+            await asyncio.sleep(2 * (attempt + 1))
+        return None
+
     async def check_robots_allowed(self, target_url: str) -> bool:
         """robots.txt 규칙을 확인하여 크롤링 가능 여부 판단"""
         try:

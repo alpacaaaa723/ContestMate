@@ -13,7 +13,7 @@ class ContestkoreaCollector(BaseCollector):
     - 주최, 참가 대상, 분야(카테고리 라벨) 파싱
     """
 
-    LISTS = [(1, "공모전", 12), (2, "대외활동", 3)]  # (int_gbn, 종류, 최대 페이지)
+    LISTS = [(1, "공모전", 25), (2, "대외활동", 6)]  # (int_gbn, 종류, 최대 페이지) — 빈 쪽이 나오면 먼저 멈춤
 
     def __init__(self):
         super().__init__(source_name="콘테스트코리아", base_url="https://www.contestkorea.com")
@@ -75,7 +75,7 @@ class ContestkoreaCollector(BaseCollector):
             ))
         return out, rows
 
-    async def collect(self, limit: int = 400) -> List[Dict[str, Any]]:
+    async def collect(self, limit: int = 800) -> List[Dict[str, Any]]:
         results: List[Dict[str, Any]] = []
         seen: set = set()
         for gbn, kind, max_pages in self.LISTS:
@@ -83,16 +83,17 @@ class ContestkoreaCollector(BaseCollector):
                 if len(results) >= limit:
                     break
                 url = f"{self.base_url}/sub/list.php?displayrow=60&int_gbn={gbn}&Txt_sGn=1&page={page}"
+                resp = await self.get_page(url)
+                if resp is None:
+                    print(f"[ContestKorea] {url} 건너뜀")
+                    continue
                 try:
-                    resp = await self.client.get(url)
-                    if resp.status_code != 200:
-                        break
                     items, rows = self._parse(resp.text, kind, seen)
-                    results.extend(items)
-                    if rows == 0 or (page > 3 and not items):
-                        break
                 except Exception as e:
-                    print(f"[ContestKorea] {url} error: {e}")
+                    print(f"[ContestKorea] {url} 해석 실패: {e}")
+                    continue
+                results.extend(items)
+                if rows == 0 or (page > 3 and not items):
                     break
                 await self.pause()
         print(f"[ContestKorea] {len(results)}개 수집")
