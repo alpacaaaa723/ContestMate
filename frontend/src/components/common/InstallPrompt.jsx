@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Download, X, Smartphone, CheckCircle, Share2, PlusSquare } from 'lucide-react';
+import { Download, X, Share2, PlusSquare } from 'lucide-react';
 
 export default function InstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
@@ -88,84 +88,50 @@ export default function InstallPrompt() {
 
   return (
     <>
-      {/* 하단 고정 플로팅 앱 설치 배너 */}
-      <aside aria-label="앱 설치 안내" className="fixed bottom-20 md:bottom-4 left-4 right-4 md:left-auto md:right-6 md:w-96 z-40 animate-bounce-once">
-        <div className="bg-slate-900 text-white p-4 rounded-2xl shadow-2xl border border-indigo-500/30 backdrop-blur-lg flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 p-0.5 shadow-md flex-shrink-0 flex items-center justify-center">
-              <img src="/icons/icon-192.png" alt="ContestMate" className="w-10 h-10 rounded-lg object-cover" />
-            </div>
-            <div>
-              <h4 className="font-bold text-sm text-white flex items-center gap-1.5">
-                ContestMate 앱 설치
-                <span className="text-[10px] bg-indigo-500/30 text-indigo-300 font-medium px-1.5 py-0.5 rounded-full border border-indigo-400/30">PWA</span>
-              </h4>
-              <p className="text-xs text-slate-300 mt-0.5">
-                바탕화면 / 홈 화면에 추가하고 마감일을 한눈에 챙기세요!
-              </p>
-            </div>
+      {/* 하단 플로팅 앱 설치 안내 (닫을 수 있음) */}
+      <aside aria-label="앱 설치 안내" className="fixed bottom-20 md:bottom-5 left-4 right-4 md:left-auto md:right-6 md:w-[22rem] z-40 animate-slideUp">
+        <div className="bg-white p-3.5 rounded-2xl shadow-pop border border-zinc-200/80 flex items-center gap-3">
+          <img src="/icons/icon-192.png" alt="" className="w-10 h-10 rounded-xl object-cover shrink-0 ring-1 ring-zinc-200/70" />
+          <div className="min-w-0 flex-1">
+            <h4 className="font-semibold text-[13px] text-zinc-900 tracking-snug">ContestMate 앱 설치</h4>
+            <p className="text-xs text-zinc-500 mt-0.5 truncate">홈 화면에서 바로 마감일을 확인하세요</p>
           </div>
-          <div className="flex items-center gap-1 flex-shrink-0">
-            <button
-              onClick={handleInstallClick}
-              className="bg-indigo-600 hover:bg-indigo-500 active:scale-95 transition-all text-white font-semibold text-xs px-3.5 py-2 rounded-xl shadow-lg shadow-indigo-600/30 flex items-center gap-1.5"
-            >
-              <Download className="w-3.5 h-3.5" />
-              설치
-            </button>
-            <button
-              onClick={handleDismiss}
-              aria-label="닫기"
-              className="text-slate-400 hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-800 transition-colors"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+          <button onClick={handleInstallClick} className="btn btn-primary btn-sm shrink-0">
+            <Download className="w-3.5 h-3.5" strokeWidth={1.75} />
+            설치
+          </button>
+          <button onClick={handleDismiss} aria-label="닫기" className="icon-btn shrink-0 -mr-1">
+            <X className="w-4 h-4" strokeWidth={1.75} />
+          </button>
         </div>
       </aside>
 
-      {/* iOS Safari 전용 홈 화면 추가 안내 모달 */}
+      {/* iOS Safari 전용 홈 화면 추가 안내 */}
       {showIOSModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-sm w-full text-slate-900 shadow-2xl animate-in slide-in-from-bottom">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold">
-                  🏆
-                </div>
-                <h3 className="font-bold text-base">아이폰에서 앱 설치하기</h3>
-              </div>
-              <button onClick={() => setShowIOSModal(false)} aria-label="닫기" className="text-slate-400 hover:text-slate-600 p-1">
-                <X className="w-5 h-5" />
+        <div className="fixed inset-0 z-50 bg-zinc-900/40 flex items-end sm:items-center justify-center p-4 animate-fadeIn">
+          <div className="bg-white rounded-2xl p-6 max-w-sm w-full text-zinc-900 shadow-pop animate-slideUp">
+            <div className="flex items-center justify-between mb-5">
+              <h3 className="font-bold text-base tracking-snug">아이폰에서 앱 설치하기</h3>
+              <button onClick={() => setShowIOSModal(false)} aria-label="닫기" className="icon-btn -mr-1.5">
+                <X className="w-5 h-5" strokeWidth={1.75} />
               </button>
             </div>
 
-            <ol className="space-y-4 text-sm text-slate-600 mb-6">
-              <li className="flex items-start gap-3">
-                <span className="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 font-bold flex items-center justify-center flex-shrink-0 text-xs">1</span>
-                <div>
-                  Safari 하단 메뉴바의 <span className="font-bold text-slate-900 inline-flex items-center gap-1"><Share2 className="w-3.5 h-3.5 inline text-indigo-600" /> 공유</span> 버튼을 터치합니다.
-                </div>
-              </li>
-              <li className="flex items-start gap-3">
-                <span className="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 font-bold flex items-center justify-center flex-shrink-0 text-xs">2</span>
-                <div>
-                  메뉴를 아래로 스크롤하여 <span className="font-bold text-slate-900 inline-flex items-center gap-1"><PlusSquare className="w-3.5 h-3.5 inline text-indigo-600" /> 홈 화면에 추가</span>를 선택합니다.
-                </div>
-              </li>
-              <li className="flex items-start gap-3">
-                <span className="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 font-bold flex items-center justify-center flex-shrink-0 text-xs">3</span>
-                <div>
-                  우측 상단의 <span className="font-bold text-indigo-600">추가</span>를 누르면 홈 화면에 앱 아이콘이 생성됩니다!
-                </div>
-              </li>
+            <ol className="space-y-4 text-sm text-zinc-600 mb-6">
+              {[
+                <>Safari 아래쪽의 <b className="font-semibold text-zinc-900 inline-flex items-center gap-1"><Share2 className="w-3.5 h-3.5" strokeWidth={1.75} />공유</b> 버튼을 누릅니다.</>,
+                <>메뉴를 내려 <b className="font-semibold text-zinc-900 inline-flex items-center gap-1"><PlusSquare className="w-3.5 h-3.5" strokeWidth={1.75} />홈 화면에 추가</b>를 고릅니다.</>,
+                <>오른쪽 위 <b className="font-semibold text-zinc-900">추가</b>를 누르면 홈 화면에 아이콘이 생겨요.</>,
+              ].map((text, i) => (
+                <li key={i} className="flex items-start gap-3">
+                  <span className="w-5 h-5 rounded-full bg-zinc-100 text-zinc-700 font-semibold flex items-center justify-center shrink-0 text-[11px] num mt-0.5">{i + 1}</span>
+                  <div>{text}</div>
+                </li>
+              ))}
             </ol>
 
-            <button
-              onClick={() => setShowIOSModal(false)}
-              className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl text-sm transition-colors"
-            >
-              확인했습니다
+            <button onClick={() => setShowIOSModal(false)} className="btn btn-primary w-full h-10">
+              확인했어요
             </button>
           </div>
         </div>

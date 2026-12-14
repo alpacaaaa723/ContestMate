@@ -15,18 +15,18 @@ function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
-    <div className="flex h-screen bg-slate-50 overflow-hidden">
+    <div className="flex h-screen bg-canvas overflow-hidden">
       {/* Desktop Sidebar */}
       <Sidebar />
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
         <div 
-          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm md:hidden animate-fadeIn"
+          className="fixed inset-0 z-50 bg-zinc-900/40 md:hidden animate-fadeIn"
           onClick={() => setMobileMenuOpen(false)}
         >
           <div 
-            className="w-72 max-w-[85vw] h-full bg-white shadow-2xl animate-in slide-in-from-left duration-200"
+            className="w-72 max-w-[85vw] h-full bg-white shadow-pop animate-slideInLeft"
             onClick={(e) => e.stopPropagation()}
           >
             <Sidebar isMobile={true} onClose={() => setMobileMenuOpen(false)} />
@@ -38,8 +38,9 @@ function App() {
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <Navbar onMobileMenuToggle={() => setMobileMenuOpen(!mobileMenuOpen)} />
         
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 pb-24 md:pb-8">
-          <Suspense fallback={<div className="p-8 text-center text-sm text-slate-400">불러오는 중...</div>}>
+        <main className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 lg:px-10 lg:py-8 pb-24 md:pb-10">
+          <Suspense fallback={<div className="p-8 text-center text-sm text-zinc-400">불러오는 중...</div>}>
+          <div className="max-w-6xl mx-auto">
           <Routes>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/contests" element={<ContestListPage />} />
@@ -49,6 +50,7 @@ function App() {
             <Route path="/preferences" element={<PreferencesPage />} />
             <Route path="*" element={<DashboardPage />} />
           </Routes>
+          </div>
           </Suspense>
         </main>
       </div>

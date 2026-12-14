@@ -27,6 +27,7 @@ const DEFAULT_PREFS = {
   keyword_match_type: 'OR',
   target_types: ['대학생', '제한 없음'],
   exclude_keywords: [],
+  nickname: '', // 홈 화면 인사말에 쓸 이름 (비우면 이름 없이)
 };
 
 // ───────────── localStorage 도우미 ─────────────
@@ -311,7 +312,10 @@ export const contestApi = {
 };
 
 // ───────────── 캘린더 ─────────────
-const ddayColor = (d) => (d <= 1 ? '#ef4444' : d <= 3 ? '#f97316' : d <= 7 ? '#eab308' : '#3b82f6');
+// 캘린더 이벤트 색: 파스텔 배경 + 진한 글자 [배경, 글자]
+const ddayColor = (d) => (d <= 3 ? ['#FFE4E6', '#BE123C'] : d <= 7 ? ['#FEF3C7', '#B45309'] : ['#F4F4F5', '#3F3F46']);
+const APPLIED_COLOR = ['#D1FAE5', '#047857'];
+const EXPIRED_COLOR = ['#FAFAFA', '#A1A1AA'];
 
 export const calendarApi = {
   getEvents: async (params = {}) => {
@@ -336,7 +340,7 @@ export const calendarApi = {
     return items
       .filter((c) => c.end_date)
       .map((c) => {
-        const color = c.is_applied ? '#10b981' : c.dday < 0 ? '#94a3b8' : ddayColor(c.dday);
+        const [color, text] = c.is_applied ? APPLIED_COLOR : c.dday < 0 ? EXPIRED_COLOR : ddayColor(c.dday);
         return {
           id: c.id,
           title: `${c.is_applied ? '✓ ' : c.is_bookmarked ? '★ ' : ''}${c.title}`,
@@ -344,7 +348,7 @@ export const calendarApi = {
           allDay: true,
           backgroundColor: color,
           borderColor: color,
-          textColor: '#ffffff',
+          textColor: text,
           extendedProps: {
             contest_id: c.id,
             organizer: c.organizer,

@@ -1,122 +1,81 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { 
-  LayoutDashboard, 
-  Compass, 
-  Calendar, 
-  Bookmark, 
-  CheckCircle2,
-  Sliders, 
-  Trophy,
-  Download,
-  X
+import {
+  LayoutGrid,
+  Compass,
+  CalendarDays,
+  Bookmark,
+  CircleCheck,
+  SlidersHorizontal,
+  X,
 } from 'lucide-react';
 
+const ICON = { strokeWidth: 1.75 };
+
 const navItems = [
-  { path: '/', label: '대시보드', icon: LayoutDashboard },
+  { path: '/', label: '홈', icon: LayoutGrid },
   { path: '/contests', label: '공모전 탐색', icon: Compass },
-  { path: '/calendar', label: '마감 캘린더', icon: Calendar },
+  { path: '/calendar', label: '마감 캘린더', icon: CalendarDays },
   { path: '/bookmarks', label: '북마크', icon: Bookmark },
-  { path: '/applications', label: '접수 완료', icon: CheckCircle2 },
-  { path: '/preferences', label: '맞춤 설정', icon: Sliders },
+  { path: '/applications', label: '접수 완료', icon: CircleCheck },
+  { path: '/preferences', label: '맞춤 설정', icon: SlidersHorizontal },
 ];
 
+export const Logo = () => (
+  <div className="flex items-center gap-2">
+    <span className="w-6 h-6 rounded-md bg-ink text-white text-[13px] font-bold flex items-center justify-center leading-none">C</span>
+    <span className="font-bold text-[15px] tracking-snug text-zinc-900">ContestMate</span>
+  </div>
+);
+
 const Sidebar = ({ isMobile = false, onClose }) => {
-  const [installed, setInstalled] = useState(false);
-
-  const handleInstallApp = async () => {
-    if (window.deferredInstallPrompt) {
-      window.deferredInstallPrompt.prompt();
-      const { outcome } = await window.deferredInstallPrompt.userChoice;
-      if (outcome === 'accepted') {
-        setInstalled(true);
-        window.deferredInstallPrompt = null;
-      }
-    } else {
-      alert('이미 앱이 설치되어 있거나, 브라우저 주소창 우측의 [설치] 아이콘 또는 브라우저 메뉴(⋮)에서 [앱 설치]를 선택하세요.');
-    }
-  };
-
   const handleLinkClick = () => {
-    if (isMobile && onClose) {
-      onClose();
-    }
+    if (isMobile && onClose) onClose();
   };
 
   return (
-    <aside 
-      className={`${
-        isMobile 
-          ? 'w-full h-full bg-white flex flex-col justify-between overflow-y-auto' 
-          : 'w-64 bg-white border-r border-slate-200 flex flex-col justify-between hidden md:flex shrink-0'
-      }`}
+    <aside
+      className={
+        isMobile
+          ? 'w-full h-full bg-white flex flex-col overflow-y-auto'
+          : 'w-60 bg-canvas border-r border-zinc-200/70 hidden md:flex flex-col shrink-0'
+      }
     >
-      <div>
-        {/* Brand Header */}
-        <div className="h-16 flex items-center justify-between px-6 border-b border-slate-100">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/20 shrink-0">
-              <Trophy className="w-5 h-5" />
-            </div>
-            <div>
-              <h1 className="font-extrabold text-lg tracking-tight text-slate-900">ContestMate</h1>
-              <p className="text-[11px] text-slate-400 font-medium -mt-1">공모전 모아보기 · 마감 관리</p>
-            </div>
-          </div>
-          {isMobile && onClose && (
-            <button
-              onClick={onClose}
-              aria-label="메뉴 닫기"
-              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          )}
-        </div>
-
-        {/* Navigation Links */}
-        <nav className="p-4 space-y-1.5">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.path}
-                to={item.path}
-                onClick={handleLinkClick}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all ${
-                    isActive
-                      ? 'bg-indigo-50 text-indigo-600 font-bold shadow-sm'
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 active:bg-slate-100'
-                  }`
-                }
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span>{item.label}</span>
-              </NavLink>
-            );
-          })}
-        </nav>
-      </div>
-
-      {/* Footer Info & PWA App Install */}
-      <div className="p-4 space-y-3 border-t border-slate-100">
-        {!installed && (
-          <button
-            onClick={handleInstallApp}
-            className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 active:scale-98 text-white rounded-xl text-xs font-bold shadow-md shadow-indigo-500/20 transition-all"
-          >
-            <Download className="w-4 h-4" />
-            <span>앱으로 설치하기 (PWA)</span>
+      <div className="h-14 flex items-center justify-between px-5">
+        <Logo />
+        {isMobile && onClose && (
+          <button onClick={onClose} aria-label="메뉴 닫기" className="icon-btn">
+            <X className="w-[18px] h-[18px]" {...ICON} />
           </button>
         )}
+      </div>
 
-        <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/60">
-          <div className="text-xs font-semibold text-slate-700 mb-1">매일 자동 수집</div>
-          <p className="text-[11px] text-slate-500 leading-relaxed">
-            씽굿 · 콘테스트코리아 · 씽유 · 올콘 · 링커리어 · 위비티 · 캠퍼스픽 · 데브이벤트
-          </p>
-        </div>
+      <nav className="px-3 pt-2 space-y-0.5 flex-1">
+        {navItems.map(({ path, label, icon: Icon }) => (
+          <NavLink
+            key={path}
+            to={path}
+            end={path === '/'}
+            onClick={handleLinkClick}
+            className={({ isActive }) =>
+              `flex items-center gap-2.5 h-9 px-3 rounded-lg text-[14px] transition-colors ${
+                isActive
+                  ? 'bg-white text-zinc-900 font-semibold shadow-soft ring-1 ring-zinc-200/70'
+                  : 'text-zinc-500 font-medium hover:bg-zinc-100/80 hover:text-zinc-900'
+              }`
+            }
+          >
+            <Icon className="w-[18px] h-[18px] shrink-0" {...ICON} />
+            <span>{label}</span>
+          </NavLink>
+        ))}
+      </nav>
+
+      <div className="px-5 py-5">
+        <p className="text-[11px] font-medium text-zinc-400 mb-1">매일 자동 수집</p>
+        <p className="text-[11px] text-zinc-400 leading-relaxed">
+          씽굿 · 콘테스트코리아 · 씽유 · 올콘 · 링커리어 · 위비티 · 캠퍼스픽 · 데브이벤트
+        </p>
       </div>
     </aside>
   );

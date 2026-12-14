@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { X, ExternalLink, Bookmark, Building, Calendar, Award, Users, Tag, CheckCircle2, Save } from 'lucide-react';
+import { X, ArrowUpRight, Bookmark, CircleCheck, Save } from 'lucide-react';
 import DDayBadge from './DDayBadge';
 import SourceLinks from './SourceLinks';
 import { bookmarkApi, applicationApi } from '../../services/api';
+import { matchTags } from '../../utils/matchTags';
 
 const ContestDetailModal = ({ contest, isOpen, onClose, onBookmarkChanged, onApplicationChanged }) => {
   const [isBookmarked, setIsBookmarked] = useState(Boolean(contest?.is_bookmarked));
@@ -90,231 +91,163 @@ const ContestDetailModal = ({ contest, isOpen, onClose, onBookmarkChanged, onApp
     }
   };
 
+  const sources = contest.sources || [{ name: contest.source, url: contest.source_url }];
+  const tags = matchTags(contest, 6);
+  const facts = [
+    { label: '주최', value: contest.organizer || '원문 확인' },
+    {
+      label: '접수 기간',
+      value: contest.end_date
+        ? `${contest.start_date ? `${contest.start_date.replace(/-/g, '.')} ~ ` : '~ '}${contest.end_date.replace(/-/g, '.')}`
+        : '원문에서 확인',
+    },
+    { label: '참가 대상', value: contest.target_type || '원문 확인' },
+    { label: '시상', value: contest.prize || '원문 확인', strong: Boolean(contest.prize) },
+  ];
+
   return (
-    <div 
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-fadeIn"
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-zinc-900/40 animate-fadeIn"
       onClick={onClose}
     >
-      <div 
-        className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200"
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={contest.title}
+        className="bg-white w-full sm:max-w-2xl max-h-[92vh] sm:max-h-[88vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl shadow-pop animate-slideUp"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Modal Header */}
-        <div className="p-6 border-b border-slate-100 flex items-start justify-between gap-4 sticky top-0 bg-white/95 backdrop-blur z-10">
-          <div>
-            <div className="flex items-center gap-2 mb-2 flex-wrap">
-              {contest.kind && (
-                <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700">
-                  {contest.kind}
-                </span>
-              )}
-              <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">
-                {contest.category}
-              </span>
+        {/* 머리 */}
+        <div className="px-6 pt-6 pb-5 flex items-start justify-between gap-4 sticky top-0 bg-white/95 backdrop-blur z-10 border-b border-zinc-100">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 mb-2.5 flex-wrap">
               <DDayBadge dday={contest.dday} />
               {isApplied && (
-                <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 border border-emerald-200">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
+                <span className="badge bg-emerald-50 text-emerald-700">
+                  <CircleCheck className="w-3 h-3" strokeWidth={1.75} />
                   접수 완료
                 </span>
               )}
+              {contest.kind && <span className="badge badge-outline">{contest.kind}</span>}
+              {contest.category && <span className="badge badge-neutral">{contest.category}</span>}
             </div>
-            <h2 className="text-xl font-extrabold text-slate-900 leading-snug">
-              {contest.title}
-            </h2>
+            <h2 className="text-lg sm:text-xl font-bold text-zinc-900 leading-snug tracking-snug">{contest.title}</h2>
           </div>
-          <button 
-            onClick={onClose}
-            className="p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors"
-          >
-            <X className="w-5 h-5" />
+          <button onClick={onClose} aria-label="닫기" className="icon-btn -mr-2 -mt-1 shrink-0">
+            <X className="w-5 h-5" strokeWidth={1.75} />
           </button>
         </div>
 
-        {/* Modal Body */}
-        <div className="p-6 space-y-6 text-sm text-slate-600">
-          {/* Application Status & Memo Box */}
+        {/* 본문 */}
+        <div className="px-6 py-6 space-y-7 text-sm text-zinc-600">
           {isApplied && (
-            <div className="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-4 space-y-3">
+            <div className="rounded-xl bg-emerald-50/60 ring-1 ring-inset ring-emerald-100 p-4 space-y-3">
               <div className="flex items-center justify-between flex-wrap gap-2">
-                <div className="flex items-center gap-2 text-emerald-800 font-bold text-sm">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span>신청 / 접수 완료된 공모전입니다</span>
-                </div>
-                {appliedAt && (
-                  <span className="text-xs font-semibold text-emerald-700 bg-white px-2.5 py-1 rounded-lg border border-emerald-200">
-                    {formatAppliedDate(appliedAt)} 접수
-                  </span>
-                )}
+                <p className="text-[13px] font-semibold text-emerald-800">접수를 마친 공모전이에요</p>
+                {appliedAt && <span className="text-xs text-emerald-700 num">{formatAppliedDate(appliedAt)} 접수</span>}
               </div>
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
                   type="text"
                   value={memo}
                   onChange={(e) => setMemo(e.target.value)}
-                  placeholder="지원 메모 (예: 팀명, 제출한 파일명, 아이디 등)"
-                  className="flex-1 px-3 py-2 rounded-xl border border-emerald-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                  placeholder="지원 메모 (팀명, 제출한 파일명, 아이디 등)"
+                  className="input flex-1"
                 />
-                <button
-                  onClick={handleSaveMemo}
-                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shrink-0"
-                >
-                  <Save className="w-3.5 h-3.5" />
-                  <span>{memoSaved ? '저장됨!' : '메모 저장'}</span>
+                <button onClick={handleSaveMemo} className="btn btn-primary shrink-0">
+                  <Save className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  {memoSaved ? '저장됨' : '메모 저장'}
                 </button>
               </div>
             </div>
           )}
 
-          {/* Key Facts Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200/60">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-xl bg-white shadow-sm border border-slate-200 text-blue-600">
-                <Building className="w-4 h-4" />
+          {/* 핵심 정보 */}
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
+            {facts.map((f) => (
+              <div key={f.label} className="min-w-0">
+                <dt className="text-xs text-zinc-400">{f.label}</dt>
+                <dd className={`mt-0.5 text-[14px] num break-words ${f.strong ? 'font-semibold text-zinc-900' : 'text-zinc-800'}`}>{f.value}</dd>
               </div>
-              <div>
-                <p className="text-xs text-slate-400 font-medium">주최기관</p>
-                <p className="font-bold text-slate-800">{contest.organizer || '원문 확인'}</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-xl bg-white shadow-sm border border-slate-200 text-rose-600">
-                <Calendar className="w-4 h-4" />
-              </div>
-              <div>
-                <p className="text-xs text-slate-400 font-medium">접수 마감일</p>
-                <p className="font-bold text-slate-800">
-                  {contest.end_date || '원문에서 확인'}
-                  {contest.start_date && contest.end_date && (
-                    <span className="block text-[11px] font-medium text-slate-400">접수 {contest.start_date} ~ {contest.end_date}</span>
-                  )}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-xl bg-white shadow-sm border border-slate-200 text-amber-600">
-                <Users className="w-4 h-4" />
-              </div>
-              <div>
-                <p className="text-xs text-slate-400 font-medium">참가 대상</p>
-                <p className="font-bold text-slate-800">{contest.target_type || '원문 확인'}</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-xl bg-white shadow-sm border border-slate-200 text-emerald-600">
-                <Award className="w-4 h-4" />
-              </div>
-              <div>
-                <p className="text-xs text-slate-400 font-medium">시상 및 혜택</p>
-                <p className="font-bold text-slate-800">{contest.prize || '원문 확인'}</p>
-              </div>
-            </div>
-          </div>
+            ))}
+          </dl>
 
           {(contest.is_archived || contest.date_unverified) && (
-            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+            <p className="px-3.5 py-2.5 rounded-lg bg-amber-50 text-xs text-amber-800">
               {contest.is_archived
                 ? '현재 수집 목록에서는 빠진 공모전이에요(마감 등). 저장해 둔 정보로 보여 주고 있어요.'
                 : '예전 버전에서 가져온 정보라 마감일이 정확하지 않을 수 있어요. 원문에서 확인해 주세요.'}
-            </div>
+            </p>
           )}
 
-          {/* Sources */}
-          <div>
-            <h3 className="font-bold text-slate-900 mb-2">
-              올라온 사이트 {contest.sources?.length > 1 && <span className="text-xs font-semibold text-slate-400">({contest.sources.length}곳 · 같은 공모전)</span>}
+          {/* 올라온 사이트 */}
+          <section>
+            <h3 className="text-[13px] font-semibold text-zinc-900 mb-2.5">
+              올라온 사이트
+              {sources.length > 1 && <span className="ml-1.5 font-normal text-zinc-400 num">{sources.length}곳 · 같은 공모전</span>}
             </h3>
-            <SourceLinks sources={contest.sources || [{ name: contest.source, url: contest.source_url }]} />
+            <SourceLinks sources={sources} />
             {contest.homepage_url && (
               <a
                 href={contest.homepage_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 mt-2 text-xs font-semibold text-blue-600 hover:text-blue-800"
+                className="inline-flex items-center gap-0.5 mt-3 text-[13px] font-medium text-zinc-600 hover:text-zinc-900 underline underline-offset-4 decoration-zinc-300"
               >
-                주최 측 공고 페이지 <ExternalLink className="w-3 h-3" />
+                주최 측 공고 페이지
+                <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.75} />
               </a>
             )}
-          </div>
+          </section>
 
-          {/* Description */}
           {contest.description && (
-            <div>
-              <h3 className="font-bold text-slate-900 mb-2">요약</h3>
-              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/60 leading-relaxed whitespace-pre-line text-slate-700 text-[13px]">
-                {contest.description}
-              </div>
-            </div>
+            <section>
+              <h3 className="text-[13px] font-semibold text-zinc-900 mb-2.5">요약</h3>
+              <p className="leading-relaxed whitespace-pre-line text-zinc-600 text-[13px]">{contest.description}</p>
+            </section>
           )}
 
-          {/* Matching Reasons */}
-          {contest.matched_reasons && contest.matched_reasons.length > 0 && (
-            <div className="bg-blue-50/60 border border-blue-200 rounded-2xl p-4">
-              <h3 className="font-bold text-blue-900 text-xs mb-2 flex items-center gap-1.5">
-                <Tag className="w-3.5 h-3.5 text-blue-600" />
-                사용자 맞춤 조건 일치 내역
-              </h3>
+          {tags.length > 0 && (
+            <section>
+              <h3 className="text-[13px] font-semibold text-zinc-900 mb-2.5">내 맞춤 설정과 맞는 점</h3>
               <div className="flex flex-wrap gap-1.5">
-                {contest.matched_reasons.map((r, i) => (
-                  <span key={i} className="text-xs bg-white text-blue-700 px-2 py-1 rounded-lg border border-blue-200 font-semibold">
-                    {r}
-                  </span>
-                ))}
+                {tags.map((t) => <span key={t} className="badge badge-match">{t}</span>)}
               </div>
-            </div>
+            </section>
           )}
         </div>
 
-        {/* Modal Footer */}
-        <div className="p-6 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={handleToggleApplication}
-              disabled={appLoading}
-              className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition shadow-sm ${
-                isApplied
-                  ? 'bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-500/20'
-                  : 'bg-white border-emerald-300 text-emerald-700 hover:bg-emerald-50'
-              }`}
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>{isApplied ? '접수 완료됨 ✓' : '접수 완료 표시'}</span>
-            </button>
-
+        {/* 하단 동작 */}
+        <div className="px-6 py-4 border-t border-zinc-100 flex flex-wrap items-center justify-between gap-2 sticky bottom-0 bg-white">
+          <div className="flex items-center gap-2">
             <button
               onClick={handleToggleBookmark}
               disabled={bookmarkLoading}
-              className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition shadow-sm ${
-                isBookmarked
-                  ? 'bg-amber-50 border-amber-300 text-amber-700 shadow-amber-500/10'
-                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
-              }`}
+              className="btn btn-secondary"
+              aria-pressed={isBookmarked}
             >
-              <Bookmark className={`w-4 h-4 ${isBookmarked ? 'fill-amber-500 text-amber-500' : 'text-slate-400'}`} />
-              <span>{isBookmarked ? '북마크 저장됨' : '북마크 추가'}</span>
+              <Bookmark className={`w-4 h-4 ${isBookmarked ? 'fill-current text-zinc-900' : 'text-zinc-400'}`} strokeWidth={1.75} />
+              {isBookmarked ? '북마크됨' : '북마크'}
             </button>
-          </div>
-
-          <div className="flex items-center gap-2">
             <button
-              onClick={onClose}
-              className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100"
+              onClick={handleToggleApplication}
+              disabled={appLoading}
+              className={`btn ${isApplied ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'btn-secondary'}`}
+              aria-pressed={isApplied}
             >
-              닫기
+              <CircleCheck className={`w-4 h-4 ${isApplied ? '' : 'text-zinc-400'}`} strokeWidth={1.75} />
+              {isApplied ? '접수 완료됨' : '접수 완료 표시'}
             </button>
-            <a
-              href={contest.sources?.[0]?.url || contest.source_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 text-white text-xs sm:text-sm font-bold hover:bg-blue-700 transition shadow-md shadow-blue-500/20"
-            >
-              <span>원문 공고 보기</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
           </div>
+          <a
+            href={sources[0]?.url || contest.source_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn-primary"
+          >
+            원문 공고 보기
+            <ArrowUpRight className="w-4 h-4" strokeWidth={1.75} />
+          </a>
         </div>
       </div>
     </div>

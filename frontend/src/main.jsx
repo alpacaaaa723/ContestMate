@@ -21,12 +21,10 @@ class GlobalErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-slate-900 text-white flex flex-col items-center justify-center p-6 text-center">
-          <div className="w-16 h-16 rounded-2xl bg-indigo-600 flex items-center justify-center text-3xl mb-4 shadow-xl">
-            🏆
-          </div>
-          <h1 className="text-xl font-bold mb-2">ContestMate 화면을 불러오는 중 문제가 발생했습니다</h1>
-          <p className="text-sm text-slate-400 mb-6 max-w-md">
+        <div className="min-h-screen bg-canvas text-zinc-900 flex flex-col items-center justify-center p-6 text-center">
+          <span className="w-10 h-10 rounded-xl bg-ink text-white text-lg font-bold flex items-center justify-center mb-5">C</span>
+          <h1 className="text-lg font-bold tracking-snug mb-2">화면을 불러오는 중 문제가 생겼어요</h1>
+          <p className="text-sm text-zinc-500 mb-6 max-w-md">
             잠시 후 다시 시도해 주세요. 북마크·접수 기록은 지워지지 않아요.
           </p>
           <button
@@ -38,7 +36,7 @@ class GlobalErrorBoundary extends React.Component {
               } catch {}
               window.location.reload();
             }}
-            className="px-6 py-3 bg-indigo-600 hover:bg-indigo-500 rounded-xl font-bold text-sm shadow-lg shadow-indigo-600/30 transition-all"
+            className="btn btn-primary"
           >
             새로고침
           </button>

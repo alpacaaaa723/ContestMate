@@ -2,69 +2,243 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, "Helvetica Neue", "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+/* ─────────────── 기본 ─────────────── */
+@layer base {
+  :root {
+    --canvas: #fafafa;
+    --surface: #ffffff;
+    --ink: #18181b;
+    --line: #e4e4e7;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-canvas text-zinc-900 font-sans antialiased;
+    font-feature-settings: "ss05" on; /* Pretendard: 숫자 1 꼬리 없는 모양 */
+    word-break: keep-all;
+  }
+
+  h1, h2, h3, h4 {
+    letter-spacing: -0.02em;
+  }
+
+  ::selection {
+    @apply bg-zinc-900 text-white;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-zinc-900/15 ring-offset-1 ring-offset-white;
+  }
 }
 
-/* FullCalendar Customizations */
+/* ─────────────── 공통 부품 ─────────────── */
+@layer components {
+  /* 화면 제목 */
+  .page-title {
+    @apply text-[22px] sm:text-2xl font-bold text-zinc-900 tracking-snug;
+  }
+  .page-desc {
+    @apply text-[13px] text-zinc-500 mt-1;
+  }
+  .section-title {
+    @apply text-[15px] font-semibold text-zinc-900 tracking-snug;
+  }
+
+  /* 흰 카드 */
+  .card {
+    @apply bg-white rounded-2xl border border-zinc-200/80;
+  }
+  .card-hover {
+    @apply transition-[border-color,box-shadow] duration-150 hover:border-zinc-300 hover:shadow-sm;
+  }
+
+  /* 버튼 */
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg text-[13px] font-semibold
+           whitespace-nowrap transition-colors duration-150 disabled:opacity-40 disabled:pointer-events-none;
+  }
+  .btn-sm {
+    @apply h-8 px-3 text-xs;
+  }
+  .btn-primary {
+    @apply bg-ink text-white hover:bg-ink-hover;
+  }
+  .btn-secondary {
+    @apply bg-white text-zinc-700 border border-zinc-200 hover:bg-zinc-50 hover:border-zinc-300;
+  }
+  .btn-ghost {
+    @apply text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900;
+  }
+  .icon-btn {
+    @apply inline-flex items-center justify-center w-8 h-8 rounded-lg text-zinc-400
+           hover:text-zinc-800 hover:bg-zinc-100 transition-colors disabled:opacity-40;
+  }
+
+  /* 선택 칩 (필터·분야 탭) */
+  .chip {
+    @apply inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium whitespace-nowrap
+           border border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-900 transition-colors;
+  }
+  .chip-active {
+    @apply bg-ink border-ink text-white hover:text-white hover:border-ink;
+  }
+
+  /* 세그먼트 탭 */
+  .segment {
+    @apply inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-zinc-100;
+  }
+  .segment-item {
+    @apply h-7 px-3 rounded-md text-xs font-medium text-zinc-500 hover:text-zinc-900 transition-colors whitespace-nowrap;
+  }
+  .segment-item-active {
+    @apply bg-white text-zinc-900 shadow-soft;
+  }
+
+  /* 입력 */
+  .input {
+    @apply w-full h-9 px-3 rounded-lg border border-zinc-200 bg-white text-[13px] text-zinc-900 placeholder:text-zinc-400
+           focus:outline-none focus:border-zinc-400 focus:ring-4 focus:ring-zinc-900/5 transition;
+  }
+
+  /* 작은 뱃지 */
+  .badge {
+    @apply inline-flex items-center gap-1 h-[22px] px-2 rounded-md text-[11px] font-medium whitespace-nowrap;
+  }
+  .badge-neutral {
+    @apply bg-zinc-100 text-zinc-600;
+  }
+  .badge-outline {
+    @apply border border-zinc-200 text-zinc-500 bg-white;
+  }
+  .badge-match {
+    @apply bg-accent-50 text-accent-700;
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .skeleton {
+    @apply rounded-2xl bg-zinc-200/60 animate-pulse;
+  }
+}
+
+@layer utilities {
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* ─────────────── FullCalendar ─────────────── */
 .fc {
-  --fc-border-color: #e2e8f0;
-  --fc-today-bg-color: #eff6ff;
-  --fc-button-bg-color: #3b82f6;
-  --fc-button-border-color: #2563eb;
-  --fc-button-hover-bg-color: #1d4ed8;
-  --fc-button-hover-border-color: #1e40af;
-  --fc-button-active-bg-color: #1e3a8a;
+  --fc-border-color: #f0f0f2;
+  --fc-today-bg-color: #fafafa;
+  --fc-page-bg-color: #ffffff;
+  --fc-neutral-bg-color: #fafafa;
+  --fc-button-text-color: #3f3f46;
+  --fc-button-bg-color: #ffffff;
+  --fc-button-border-color: #e4e4e7;
+  --fc-button-hover-bg-color: #f4f4f5;
+  --fc-button-hover-border-color: #d4d4d8;
+  --fc-button-active-bg-color: #18181b;
+  --fc-button-active-border-color: #18181b;
   --fc-event-resizer-thickness: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fc .fc-button {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border-radius: 0.5rem;
+  padding: 0.35rem 0.75rem;
+  box-shadow: none !important;
+  text-transform: none;
+}
+
+.fc .fc-button-primary:not(:disabled).fc-button-active,
+.fc .fc-button-primary:not(:disabled):active {
+  color: #ffffff;
+}
+
+.fc .fc-button-primary:disabled {
+  background: #ffffff;
+  color: #a1a1aa;
+  border-color: #e4e4e7;
+  opacity: 1;
+}
+
+.fc .fc-button-group > .fc-button {
+  border-radius: 0;
+}
+.fc .fc-button-group > .fc-button:first-child {
+  border-top-left-radius: 0.5rem;
+  border-bottom-left-radius: 0.5rem;
+}
+.fc .fc-button-group > .fc-button:last-child {
+  border-top-right-radius: 0.5rem;
+  border-bottom-right-radius: 0.5rem;
 }
 
 .fc .fc-toolbar-title {
-  font-size: 1.25rem !important;
+  font-size: 1.125rem !important;
   font-weight: 700 !important;
-  color: #1e293b;
+  letter-spacing: -0.02em;
+  color: #18181b;
 }
 
-.fc-theme-standard td, .fc-theme-standard th {
-  border-color: #e2e8f0 !important;
+.fc .fc-col-header-cell-cushion {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: #71717a;
+  padding: 8px 4px;
+}
+
+.fc .fc-daygrid-day-number {
+  font-size: 0.75rem;
+  color: #52525b;
+  padding: 6px 8px;
+}
+
+.fc .fc-day-today .fc-daygrid-day-number {
+  background: #18181b;
+  color: #ffffff;
+  border-radius: 9999px;
+  min-width: 22px;
+  height: 22px;
+  margin: 4px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fc-theme-standard td, .fc-theme-standard th, .fc-theme-standard .fc-scrollgrid {
+  border-color: #f0f0f2 !important;
 }
 
 .fc-daygrid-event {
-  border-radius: 6px !important;
-  padding: 2px 6px !important;
-  font-size: 0.8rem !important;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  border-radius: 5px !important;
+  padding: 1px 6px !important;
+  font-size: 0.75rem !important;
+  font-weight: 500;
+  border-width: 0 !important;
+  transition: filter 0.15s ease;
   cursor: pointer;
 }
 
 .fc-daygrid-event:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  filter: brightness(0.97);
 }
 
-.fc-event-dday {
-  background-color: #dc2626 !important;
-  border-color: #b91c1c !important;
-}
-
-.fc-event-urgent {
-  background-color: #ef4444 !important;
-  border-color: #dc2626 !important;
-}
-
-.fc-event-caution {
-  background-color: #f59e0b !important;
-  border-color: #d97706 !important;
-}
-
-.fc-event-normal {
-  background-color: #3b82f6 !important;
-  border-color: #2563eb !important;
-}
-
-.fc-event-expired {
-  background-color: #94a3b8 !important;
-  border-color: #64748b !important;
-  opacity: 0.75;
+.fc .fc-daygrid-more-link {
+  font-size: 0.7rem;
+  color: #71717a;
 }
 
 /* 휴대폰: 캘린더 위쪽 버튼 줄 정리 (제목은 윗줄, 버튼은 아랫줄 양쪽) */
@@ -79,11 +253,11 @@ body {
     text-align: center;
   }
   .fc .fc-toolbar-title {
-    font-size: 1.1rem !important;
+    font-size: 1.05rem !important;
   }
   .fc .fc-button {
     padding: 0.3rem 0.6rem;
-    font-size: 0.8rem;
+    font-size: 0.75rem;
     white-space: nowrap;
   }
 }

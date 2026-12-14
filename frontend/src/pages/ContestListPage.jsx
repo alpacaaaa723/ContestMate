@@ -13,6 +13,13 @@ const sortOptions = [
   { value: 'interest', label: '내 관심사 순' },
 ];
 
+const FilterRow = ({ label, children }) => (
+  <div className="flex flex-wrap items-center gap-1.5">
+    <span className="text-xs text-zinc-400 w-12 shrink-0">{label}</span>
+    {children}
+  </div>
+);
+
 const ContestListPage = () => {
   const [params, setParams] = useSearchParams();
   const get = (k, d) => params.get(k) ?? d;
@@ -90,75 +97,63 @@ const ContestListPage = () => {
 
   const activeFilterCount = [kind !== '전체', source !== '전체', excludeMine, onlyNew, showHidden].filter(Boolean).length;
   const toggleChip = (key, on, label) => (
-    <button
-      onClick={() => update({ [key]: on ? '0' : '1' })}
-      className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
-        on ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-      }`}
-    >
+    <button onClick={() => update({ [key]: on ? '0' : '1' })} className={`chip ${on ? 'chip-active' : ''}`} aria-pressed={on}>
       {label}
     </button>
   );
 
   return (
-    <div className="space-y-5 animate-fadeIn">
+    <div className="space-y-6 animate-fadeIn">
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">공모전 탐색</h1>
-          <p className="text-xs text-slate-500 mt-1">
-            조건에 맞는 공모전 <span className="font-bold text-blue-600">{total.toLocaleString()}개</span>
-            {' '}· 여러 사이트에 함께 올라온 공모전은 하나로 묶었어요
+          <h1 className="page-title">공모전 탐색</h1>
+          <p className="page-desc">
+            조건에 맞는 공모전 <span className="font-semibold text-zinc-900 num">{total.toLocaleString()}</span>개
+            <span className="text-zinc-300"> · </span>여러 사이트에 함께 올라온 공모전은 하나로 묶었어요
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <div className="relative flex-1 lg:w-80">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={1.75} />
             <input
               type="text"
-              placeholder="제목, 주최, 내용 검색 (띄어쓰기로 여러 단어)"
+              placeholder="제목, 주최, 내용 (띄어쓰기로 여러 단어)"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              className="w-full pl-9 pr-8 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white"
+              className="input h-10 pl-9 pr-8"
+              aria-label="공모전 검색"
             />
             {searchInput && (
-              <button onClick={() => setSearchInput('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700" aria-label="검색어 지우기">
-                <X className="w-4 h-4" />
+              <button onClick={() => setSearchInput('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700" aria-label="검색어 지우기">
+                <X className="w-4 h-4" strokeWidth={1.75} />
               </button>
             )}
           </div>
           <select
             value={sortBy}
             onChange={(e) => update({ sort_by: e.target.value })}
-            className="px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 bg-white focus:outline-none cursor-pointer"
+            className="input h-10 w-auto pr-8 font-medium text-zinc-700 cursor-pointer"
+            aria-label="정렬"
           >
             {sortOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
           <button
             onClick={() => setShowFilters((v) => !v)}
-            className={`relative px-3 py-2.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 ${
-              showFilters || activeFilterCount ? 'bg-blue-50 border-blue-200 text-blue-700' : 'bg-white border-slate-200 text-slate-700'
-            }`}
+            className={`btn h-10 ${showFilters || activeFilterCount ? 'btn-primary' : 'btn-secondary'}`}
+            aria-expanded={showFilters || activeFilterCount > 0}
           >
-            <SlidersHorizontal className="w-4 h-4" />
+            <SlidersHorizontal className="w-4 h-4" strokeWidth={1.75} />
             <span className="hidden sm:inline">필터</span>
-            {activeFilterCount > 0 && (
-              <span className="w-4 h-4 rounded-full bg-blue-600 text-white text-[10px] flex items-center justify-center">{activeFilterCount}</span>
-            )}
+            {activeFilterCount > 0 && <span className="num text-xs opacity-80">{activeFilterCount}</span>}
           </button>
         </div>
       </div>
 
       {/* 분야 */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0 scrollbar-none">
         {['전체', ...CATEGORIES].map((cat) => (
-          <button
-            key={cat}
-            onClick={() => update({ category: cat })}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
-              category === cat ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-            }`}
-          >
+          <button key={cat} onClick={() => update({ category: cat })} className={`chip ${category === cat ? 'chip-active' : ''}`} aria-pressed={category === cat}>
             {cat}
           </button>
         ))}
@@ -166,61 +161,46 @@ const ContestListPage = () => {
 
       {/* 상세 필터 */}
       {(showFilters || activeFilterCount > 0) && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-bold text-slate-500 w-14">종류</span>
+        <div className="card p-4 space-y-3 animate-fadeIn">
+          <FilterRow label="종류">
             {['전체', ...KINDS].map((k) => (
-              <button
-                key={k}
-                onClick={() => update({ kind: k })}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${kind === k ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-slate-600 border-slate-200'}`}
-              >
-                {k}
-              </button>
+              <button key={k} onClick={() => update({ kind: k })} className={`chip ${kind === k ? 'chip-active' : ''}`}>{k}</button>
             ))}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-bold text-slate-500 w-14">사이트</span>
+          </FilterRow>
+          <FilterRow label="사이트">
             {['전체', ...SOURCES].map((s) => (
-              <button
-                key={s}
-                onClick={() => update({ source: s })}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${source === s ? 'bg-sky-600 text-white border-sky-600' : 'bg-white text-slate-600 border-slate-200'}`}
-              >
-                {s}
-              </button>
+              <button key={s} onClick={() => update({ source: s })} className={`chip ${source === s ? 'chip-active' : ''}`}>{s}</button>
             ))}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-bold text-slate-500 w-14">보기</span>
+          </FilterRow>
+          <FilterRow label="보기">
             {toggleChip('exclude_mine', excludeMine, '북마크·접수한 것 빼기')}
             {toggleChip('only_new', onlyNew, '최근 3일 새 공모전만')}
-            {hiddenCount > 0 && toggleChip('show_hidden', showHidden, `숨긴 공모전 보기 (${hiddenCount})`)}
+            {hiddenCount > 0 && toggleChip('show_hidden', showHidden, `숨긴 공모전 보기 ${hiddenCount}`)}
             {activeFilterCount > 0 && (
               <button
                 onClick={() => update({ kind: '전체', source: '전체', exclude_mine: '0', only_new: '0', show_hidden: '0' })}
-                className="text-xs font-semibold text-slate-400 hover:text-slate-700 ml-1"
+                className="text-xs font-medium text-zinc-400 hover:text-zinc-800 ml-1 underline underline-offset-4 decoration-zinc-200"
               >
                 초기화
               </button>
             )}
-          </div>
+          </FilterRow>
         </div>
       )}
 
       {error ? (
-        <div className="bg-white rounded-3xl p-10 text-center border border-rose-200 space-y-2">
-          <AlertCircle className="w-10 h-10 text-rose-400 mx-auto" />
-          <p className="text-sm font-bold text-slate-800">{error}</p>
-          <button onClick={fetchContests} className="text-xs font-bold text-blue-600">다시 시도</button>
+        <div className="card p-10 text-center space-y-3">
+          <AlertCircle className="w-8 h-8 text-zinc-300 mx-auto" strokeWidth={1.75} />
+          <p className="text-sm font-medium text-zinc-800">{error}</p>
+          <button onClick={fetchContests} className="btn btn-secondary btn-sm">다시 시도</button>
         </div>
       ) : loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-          {[1, 2, 3, 4, 5, 6].map((n) => <div key={n} className="h-56 rounded-2xl bg-slate-200/70 animate-pulse" />)}
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {[1, 2, 3, 4, 5, 6].map((n) => <div key={n} className="skeleton h-60" />)}
         </div>
       ) : contests.length > 0 ? (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {contests.map((c) => (
               <ContestCard
                 key={c.id}
@@ -233,26 +213,26 @@ const ContestListPage = () => {
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-1.5 pt-6 pb-2">
-            <button onClick={() => goPage(page - 1)} disabled={page <= 1} className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 disabled:opacity-40">이전</button>
+          <nav aria-label="쪽 이동" className="flex flex-wrap items-center justify-center gap-1 pt-6 pb-2 num">
+            <button onClick={() => goPage(page - 1)} disabled={page <= 1} className="btn btn-ghost btn-sm">이전</button>
             {pageNumbers().map((n) => (
               <button
                 key={n}
                 onClick={() => goPage(n)}
-                className={`w-9 h-9 rounded-xl text-xs font-bold ${n === page ? 'bg-blue-600 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'}`}
+                aria-current={n === page ? 'page' : undefined}
+                className={`w-8 h-8 rounded-lg text-[13px] font-medium transition-colors ${n === page ? 'bg-ink text-white' : 'text-zinc-600 hover:bg-zinc-100'}`}
               >
                 {n}
               </button>
             ))}
-            <button onClick={() => goPage(page + 1)} disabled={page >= totalPages} className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 disabled:opacity-40">다음</button>
-            <span className="text-[11px] text-slate-400 ml-2 hidden sm:inline">{page} / {totalPages}쪽</span>
-          </div>
+            <button onClick={() => goPage(page + 1)} disabled={page >= totalPages} className="btn btn-ghost btn-sm">다음</button>
+            <span className="text-xs text-zinc-400 ml-2 hidden sm:inline">{page} / {totalPages}쪽</span>
+          </nav>
         </>
       ) : (
-        <div className="bg-white rounded-3xl p-12 text-center border border-slate-200 space-y-3">
-          <AlertCircle className="w-10 h-10 text-slate-400 mx-auto" />
-          <h3 className="text-base font-bold text-slate-800">조건에 맞는 공모전이 없어요</h3>
-          <p className="text-xs text-slate-500">검색어나 필터를 바꿔 보세요.</p>
+        <div className="card px-6 py-14 text-center">
+          <h3 className="text-[15px] font-semibold text-zinc-900">조건에 맞는 공모전이 없어요</h3>
+          <p className="text-[13px] text-zinc-500 mt-1">검색어나 필터를 바꿔 보세요.</p>
         </div>
       )}
 
