@@ -1,14 +1,15 @@
-// 공모전을 카드 격자로 볼지, 한 줄 목록으로 볼지 — 테마와 따로 고르는 설정
+// 공모전을 카드 격자 / 한 줄 목록 / 세로 포스터 중 무엇으로 볼지 — 테마와 따로 고르는 설정
 import { useSyncExternalStore } from 'react';
 
 const KEY = 'cm-view';
-export const VIEW_MODES = ['card', 'list'];
+export const VIEW_MODES = ['card', 'list', 'poster'];
 
 const listeners = new Set();
 
 export const getViewMode = () => {
   try {
-    return localStorage.getItem(KEY) === 'list' ? 'list' : 'card';
+    const v = localStorage.getItem(KEY);
+    return VIEW_MODES.includes(v) ? v : 'card';
   } catch {
     return 'card';
   }
@@ -16,7 +17,7 @@ export const getViewMode = () => {
 
 export const setViewMode = (mode) => {
   try {
-    localStorage.setItem(KEY, mode === 'list' ? 'list' : 'card');
+    localStorage.setItem(KEY, VIEW_MODES.includes(mode) ? mode : 'card');
   } catch {}
   listeners.forEach((fn) => fn());
 };

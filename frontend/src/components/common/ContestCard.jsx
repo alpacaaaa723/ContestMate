@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Bookmark, ArrowUpRight, CircleCheck, EyeOff, Eye } from 'lucide-react';
-import DDayBadge from './DDayBadge';
-import { SourcePopover } from './SourceLinks';
+import DDayBadge, { ddayTone } from './DDayBadge';
+import { SourcePopover, SOURCE_DOT } from './SourceLinks';
 import { bookmarkApi, applicationApi, hiddenApi } from '../../services/api';
 import { matchTags } from '../../utils/matchTags';
 import { useContestLayout } from './ContestGrid';
@@ -13,6 +13,8 @@ const ContestCard = ({ contest, onSelect, onBookmarkChanged, onApplicationChange
   const [isApplied, setIsApplied] = useState(Boolean(contest.is_applied));
   const [busy, setBusy] = useState(false);
   const layout = useContestLayout();
+  const [imgFailed, setImgFailed] = useState(false);
+  useEffect(() => setImgFailed(false), [contest.thumbnail_url]);
 
   useEffect(() => setIsBookmarked(Boolean(contest.is_bookmarked)), [contest.is_bookmarked, contest.id]);
   useEffect(() => setIsApplied(Boolean(contest.is_applied)), [contest.is_applied, contest.id]);
@@ -89,6 +91,106 @@ const ContestCard = ({ contest, onSelect, onBookmarkChanged, onApplicationChange
   );
 
   const deadline = contest.end_date ? contest.end_date.replace(/-/g, '.') : '미확인';
+
+  // ── 포스터 보기: 세로(3:4) 포스터 + 아래 제목 (유튜브 썸네일처럼) ──
+  if (layout === 'poster') {
+    const showImg = contest.thumbnail_url && !imgFailed;
+    const tone = ddayTone(contest.dday);
+    const urgent = contest.dday !== null && contest.dday !== undefined && contest.dday >= 0 && contest.dday <= 3;
+    // 포스터 위에 얹는 글자·버튼은 테마와 상관없이 어두운 반투명 바탕 + 흰 글자
+    const overlayBtn = 'w-8 h-8 rounded-full flex items-center justify-center bg-black/50 text-[#fff] backdrop-blur-sm hover:bg-black/70 transition';
+    return (
+      <article
+        onClick={() => onSelect && onSelect(contest)}
+        className={`group min-w-0 cursor-pointer snap-start ${faded ? 'opacity-70' : ''}`}
+      >
+        <div className="relative aspect-[3/4] rounded-2xl overflow-hidden bg-zinc-100 border-zinc-200/80 border-[length:var(--card-bw)] shadow-[var(--card-shadow)]">
+          {showImg ? (
+            <img
+              src={contest.thumbnail_url}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              onError={() => setImgFailed(true)}
+              className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
+            />
+          ) : (
+            // 포스터가 없을 때: 단색 바탕에 제목을 크게
+            <div className="w-full h-full p-3 sm:p-4 flex flex-col gap-3">
+              <span className="badge bg-white text-zinc-600 self-start">{contest.category || contest.kind || '공모전'}</span>
+              <p
+                className="text-[15px] sm:text-[17px] font-bold text-zinc-800 leading-snug tracking-snug line-clamp-6 break-all"
+                style={{ fontFamily: 'var(--font-head)' }}
+              >
+                {contest.title}
+              </p>
+            </div>
+          )}
+
+          {/* 왼쪽 위: 접수 완료·대외활동·NEW */}
+          <div className="absolute top-2 left-2 flex flex-wrap gap-1 pr-20">
+            {isApplied && <span className="badge bg-[#059669] text-[#fff]">접수 완료</span>}
+            {contest.is_new && <span className="badge bg-[#E11D48] text-[#fff] font-semibold">NEW</span>}
+            {contest.kind === '대외활동' && <span className="badge bg-black/55 text-[#fff]">대외활동</span>}
+          </div>
+
+          {/* 오른쪽 위: 접수 완료·북마크 (휴대폰은 늘 보이고, PC는 올렸을 때·켜져 있을 때) */}
+          <div className="absolute top-2 right-2 flex gap-1">
+            <button
+              onClick={toggleApplied}
+              disabled={busy}
+              className={`${overlayBtn} ${isApplied ? '!bg-[#059669]' : 'md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100'}`}
+              title={isApplied ? '접수 완료 해제' : '접수 완료 표시'}
+              aria-label={isApplied ? '접수 완료 해제' : '접수 완료 표시'}
+              aria-pressed={isApplied}
+            >
+              <CircleCheck className="w-4 h-4" {...ICON} />
+            </button>
+            <button
+              onClick={toggleBookmark}
+              disabled={busy}
+              className={`${overlayBtn} ${isBookmarked ? '' : 'md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100'}`}
+              title={isBookmarked ? '북마크 해제' : '북마크'}
+              aria-label={isBookmarked ? '북마크 해제' : '북마크'}
+              aria-pressed={isBookmarked}
+            >
+              <Bookmark className={`w-4 h-4 ${isBookmarked ? 'fill-current' : ''}`} {...ICON} />
+            </button>
+          </div>
+
+          {/* 오른쪽 아래: D-day (영상 길이 자리) */}
+          <span
+            className={`absolute bottom-2 right-2 inline-flex items-center h-[22px] px-2 rounded-md text-[11px] font-semibold num text-[#fff] ${
+              urgent ? 'bg-[#E11D48]' : 'bg-black/75'
+            }`}
+          >
+            {tone.label}
+          </span>
+        </div>
+
+        {/* 아래: 출처 점(채널 자리) + 제목·주최·상금/마감 */}
+        <div className="pt-2.5 flex gap-2.5">
+          <span
+            className={`hidden sm:flex w-7 h-7 shrink-0 rounded-full items-center justify-center text-[11px] font-bold text-[#fff] ${SOURCE_DOT[sources[0]?.name] || 'bg-zinc-400'}`}
+            title={sources.map((x) => x.name).join(', ')}
+            aria-hidden
+          >
+            {(sources[0]?.name || '?').slice(0, 1)}
+          </span>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-[14px] font-semibold text-zinc-900 leading-snug tracking-snug line-clamp-2">{contest.title}</h3>
+            {contest.organizer && <p className="mt-1 text-[12px] text-zinc-500 truncate">{contest.organizer}</p>}
+            <p className="text-[12px] text-zinc-500 truncate num">
+              {contest.prize && <span className="font-semibold text-zinc-700">{contest.prize}</span>}
+              {contest.prize && <span className="text-zinc-300"> · </span>}
+              마감 {deadline}
+            </p>
+          </div>
+        </div>
+      </article>
+    );
+  }
 
   // ── 목록 보기: 한 줄 ──
   if (layout === 'list') {

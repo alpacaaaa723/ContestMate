@@ -177,9 +177,9 @@ const DashboardPage = () => {
 
       <Section title="맞춤 추천" link="/contests?sort_by=interest&exclude_mine=1" linkLabel="더 보기">
         {loading ? (
-          <ContestGridSkeleton count={3} />
+          <ContestGridSkeleton count={3} shelf />
         ) : recommended.length > 0 ? (
-          <ContestGrid>
+          <ContestGrid shelf>
             {recommended.map((c) => (
               <ContestCard key={c.id} contest={c} onSelect={setSelected} onBookmarkChanged={load} onApplicationChanged={load} onHiddenChanged={load} />
             ))}
@@ -195,7 +195,7 @@ const DashboardPage = () => {
 
       {fresh.length > 0 && (
         <Section title="새로 올라온 공모전" count={stats.fresh} link="/contests?only_new=1&exclude_mine=1">
-          <ContestGrid>
+          <ContestGrid shelf>
             {fresh.map((c) => (
               <ContestCard key={c.id} contest={c} onSelect={setSelected} onBookmarkChanged={load} onApplicationChanged={load} onHiddenChanged={load} />
             ))}

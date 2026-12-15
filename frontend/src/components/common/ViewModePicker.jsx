@@ -30,9 +30,22 @@ const ListSample = () => (
   </div>
 );
 
+// 포스터 보기 견본: 세로 포스터 네 장
+const PosterSample = () => (
+  <div className="h-full p-2.5 grid grid-cols-4 gap-1.5">
+    {[0, 1, 2, 3].map((n) => (
+      <div key={n} className="flex flex-col gap-1">
+        <div className={`flex-1 rounded-sm ${['bg-zinc-300', 'bg-accent-100', 'bg-rose-100', 'bg-zinc-200'][n]}`} />
+        <div className="h-1 w-full rounded-full bg-zinc-300" />
+      </div>
+    ))}
+  </div>
+);
+
 const OPTIONS = [
   { id: 'card', name: '카드', desc: '정보를 넉넉하게, 한눈에 크게', Sample: CardSample },
   { id: 'list', name: '목록', desc: '한 줄씩 촘촘하게, 많이 훑어보기', Sample: ListSample },
+  { id: 'poster', name: '포스터', desc: '포스터 이미지를 크게, 영상 앱처럼', Sample: PosterSample },
 ];
 
 const ViewModePicker = () => {

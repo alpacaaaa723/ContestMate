@@ -326,7 +326,7 @@ const PreferencesPage = () => {
         <div>
           <h2 className="section-title">공모전 보기 방식</h2>
           <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
-            홈·공모전 탐색·북마크에 똑같이 적용돼요. 공모전 탐색과 북마크 화면 위쪽 버튼으로도 바꿀 수 있어요.
+            홈·공모전 탐색·북마크에 똑같이 적용돼요. 공모전 탐색과 북마크 화면 위쪽 버튼으로도 바꿀 수 있어요. 포스터 보기에서 홈 화면은 옆으로 넘기는 한 줄로 보여요.
           </p>
         </div>
         <ViewModePicker />
