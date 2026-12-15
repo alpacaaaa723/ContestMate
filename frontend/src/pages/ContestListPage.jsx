@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Search, AlertCircle, X, SlidersHorizontal } from 'lucide-react';
 import { contestApi, CATEGORIES, KINDS, SOURCES, hiddenApi } from '../services/api';
 import ContestCard from '../components/common/ContestCard';
+import ContestGrid, { ContestGridSkeleton, ViewModeToggle } from '../components/common/ContestGrid';
 import ContestDetailModal from '../components/common/ContestDetailModal';
 
 const PAGE_SIZE = 12;
@@ -147,6 +148,7 @@ const ContestListPage = () => {
             <span className="hidden sm:inline">필터</span>
             {activeFilterCount > 0 && <span className="num text-xs opacity-80">{activeFilterCount}</span>}
           </button>
+          <ViewModeToggle className="hidden sm:inline-flex shrink-0" />
         </div>
       </div>
 
@@ -195,12 +197,10 @@ const ContestListPage = () => {
           <button onClick={fetchContests} className="btn btn-secondary btn-sm">다시 시도</button>
         </div>
       ) : loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {[1, 2, 3, 4, 5, 6].map((n) => <div key={n} className="skeleton h-60" />)}
-        </div>
+        <ContestGridSkeleton count={6} />
       ) : contests.length > 0 ? (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <ContestGrid>
             {contests.map((c) => (
               <ContestCard
                 key={c.id}
@@ -211,7 +211,7 @@ const ContestListPage = () => {
                 onHiddenChanged={fetchContests}
               />
             ))}
-          </div>
+          </ContestGrid>
 
           <nav aria-label="쪽 이동" className="flex flex-wrap items-center justify-center gap-1 pt-6 pb-2 num">
             <button onClick={() => goPage(page - 1)} disabled={page <= 1} className="btn btn-ghost btn-sm">이전</button>

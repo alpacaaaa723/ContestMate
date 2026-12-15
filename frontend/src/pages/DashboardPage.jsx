@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Search, ArrowRight, ChevronRight, AlertCircle } from 'lucide-react';
 import { contestApi, bookmarkApi, preferenceApi } from '../services/api';
 import ContestCard from '../components/common/ContestCard';
+import ContestGrid, { ContestGridSkeleton } from '../components/common/ContestGrid';
 import ContestDetailModal from '../components/common/ContestDetailModal';
 import DDayBadge from '../components/common/DDayBadge';
 
@@ -32,9 +33,6 @@ const Section = ({ title, count, link, linkLabel = '전체 보기', children }) 
   </section>
 );
 
-const CardGrid = ({ children }) => (
-  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">{children}</div>
-);
 
 const DashboardPage = () => {
   const navigate = useNavigate();
@@ -179,15 +177,13 @@ const DashboardPage = () => {
 
       <Section title="맞춤 추천" link="/contests?sort_by=interest&exclude_mine=1" linkLabel="더 보기">
         {loading ? (
-          <CardGrid>
-            {[1, 2, 3].map((n) => <div key={n} className="skeleton h-60" />)}
-          </CardGrid>
+          <ContestGridSkeleton count={3} />
         ) : recommended.length > 0 ? (
-          <CardGrid>
+          <ContestGrid>
             {recommended.map((c) => (
               <ContestCard key={c.id} contest={c} onSelect={setSelected} onBookmarkChanged={load} onApplicationChanged={load} onHiddenChanged={load} />
             ))}
-          </CardGrid>
+          </ContestGrid>
         ) : (
           <div className="card px-6 py-10 text-center text-[13px] text-zinc-500">
             아직 맞는 공모전이 없어요.{' '}
@@ -199,11 +195,11 @@ const DashboardPage = () => {
 
       {fresh.length > 0 && (
         <Section title="새로 올라온 공모전" count={stats.fresh} link="/contests?only_new=1&exclude_mine=1">
-          <CardGrid>
+          <ContestGrid>
             {fresh.map((c) => (
               <ContestCard key={c.id} contest={c} onSelect={setSelected} onBookmarkChanged={load} onApplicationChanged={load} onHiddenChanged={load} />
             ))}
-          </CardGrid>
+          </ContestGrid>
         </Section>
       )}
 

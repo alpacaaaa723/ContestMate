@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Bookmark, CalendarDays, ArrowRight, CircleCheck } from 'lucide-react';
 import { bookmarkApi } from '../services/api';
 import ContestCard from '../components/common/ContestCard';
+import ContestGrid, { ContestGridSkeleton, ViewModeToggle } from '../components/common/ContestGrid';
 import ContestDetailModal from '../components/common/ContestDetailModal';
 
 const BookmarksPage = () => {
@@ -76,6 +77,7 @@ const BookmarksPage = () => {
       </div>
 
       {normalizedBookmarks.length > 0 && (
+        <div className="flex items-center justify-between gap-2">
         <div className="segment num">
           {[
             { key: 'all', label: `전체 ${normalizedBookmarks.length}` },
@@ -92,14 +94,14 @@ const BookmarksPage = () => {
             </button>
           ))}
         </div>
+        <ViewModeToggle className="shrink-0" />
+        </div>
       )}
 
       {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {[1, 2, 3].map((n) => <div key={n} className="skeleton h-60" />)}
-        </div>
+        <ContestGridSkeleton count={3} />
       ) : filteredBookmarks.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <ContestGrid>
           {filteredBookmarks.map((contest) => (
             <ContestCard
               key={contest.id}
@@ -109,7 +111,7 @@ const BookmarksPage = () => {
               onApplicationChanged={fetchBookmarks}
             />
           ))}
-        </div>
+        </ContestGrid>
       ) : normalizedBookmarks.length > 0 ? (
         <div className="card px-6 py-12 text-center">
           <h3 className="text-[15px] font-semibold text-zinc-900">이 상태의 북마크가 없어요</h3>

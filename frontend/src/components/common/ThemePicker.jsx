@@ -1,19 +1,22 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Check, Monitor } from 'lucide-react';
-import { THEMES, SYSTEM, getTheme, getThemePref, setThemePref, themeStyle } from '../../theme/themes';
+import { THEMES, SYSTEM, getTheme, getThemePref, setThemePref, themeStyle, loadFont } from '../../theme/themes';
 
-// 작은 화면 견본: 바깥 배경(canvas) 위에 카드 하나, 글줄 두 개, 버튼과 뱃지
+// 작은 화면 견본: 바깥 배경 위에 카드 하나 — 그 테마의 색·모서리·테두리·제목 글꼴로 그린다
 const MiniScreen = () => (
   <div className="h-full bg-canvas p-2.5">
-    <div className="h-full bg-white rounded-lg border border-zinc-200 p-2 flex flex-col justify-between">
+    <div
+      className="h-full bg-white border-zinc-200 p-2 flex flex-col justify-between"
+      style={{ borderRadius: 'calc(var(--r-2xl) / 2)', borderWidth: 'var(--card-bw)', boxShadow: 'var(--card-shadow)' }}
+    >
       <div className="space-y-1">
-        <div className="h-1.5 w-3/4 rounded-full bg-zinc-900" />
+        <p className="text-[10px] leading-none font-bold text-zinc-900" style={{ fontFamily: 'var(--font-head)' }}>공모전</p>
         <div className="h-1.5 w-1/2 rounded-full bg-zinc-300" />
       </div>
       <div className="flex items-center gap-1">
-        <span className="h-3 w-8 rounded bg-ink" />
-        <span className="h-3 w-5 rounded bg-accent-100" />
-        <span className="h-3 w-4 rounded bg-rose-100" />
+        <span className="h-3 w-8 bg-ink" style={{ borderRadius: 'calc(var(--r-btn) / 2)' }} />
+        <span className="h-3 w-5 bg-accent-100" style={{ borderRadius: 'calc(var(--r-chip) / 2)' }} />
+        <span className="h-3 w-4 bg-rose-100" style={{ borderRadius: 'calc(var(--r-chip) / 2)' }} />
       </div>
     </div>
   </div>
@@ -45,6 +48,9 @@ const Tile = ({ selected, onClick, name, desc, preview }) => (
 
 const ThemePicker = () => {
   const [pref, setPref] = useState(getThemePref());
+
+  // 견본에 제목 글꼴이 제대로 보이도록, 글꼴이 따로 있는 테마의 글꼴을 미리 불러 둔다
+  useEffect(() => THEMES.forEach((t) => loadFont(t.font)), []);
 
   const choose = (id) => {
     setPref(id);

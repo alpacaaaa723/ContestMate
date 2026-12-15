@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Plus, X, CircleCheck, Download, Upload } from 'lucide-react';
 import { preferenceApi, backupApi, hiddenApi, contestApi, CATEGORIES } from '../services/api';
 import ThemePicker from '../components/common/ThemePicker';
+import ViewModePicker from '../components/common/ViewModePicker';
 
 const availableCategories = CATEGORIES;
 
@@ -315,10 +316,20 @@ const PreferencesPage = () => {
         <div>
           <h2 className="section-title">화면 테마</h2>
           <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
-            고르면 바로 바뀌고, 이 브라우저에 기억돼요. 저장 버튼은 누르지 않아도 돼요.
+            색과 함께 모서리·테두리·간격·제목 글꼴까지 바뀌어요. 고르면 바로 적용되고, 저장 버튼은 누르지 않아도 돼요.
           </p>
         </div>
         <ThemePicker />
+      </section>
+
+      <section className="card px-5 sm:px-7 py-6 grid grid-cols-1 md:grid-cols-[220px_1fr] gap-3 md:gap-8">
+        <div>
+          <h2 className="section-title">공모전 보기 방식</h2>
+          <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
+            홈·공모전 탐색·북마크에 똑같이 적용돼요. 공모전 탐색과 북마크 화면 위쪽 버튼으로도 바꿀 수 있어요.
+          </p>
+        </div>
+        <ViewModePicker />
       </section>
 
       <section className="card px-5 sm:px-7 py-6 grid grid-cols-1 md:grid-cols-[220px_1fr] gap-3 md:gap-8">

@@ -46,6 +46,14 @@
     --amber-100: 254 243 199;
     --amber-700: 180 83 9;
     --amber-800: 146 64 14;
+
+    /* 모양 (기본 테마) */
+    --r-sm: 2px; --r-md: 6px; --r-lg: 8px; --r-xl: 12px; --r-2xl: 16px;
+    --r-btn: 8px; --r-chip: 9999px;
+    --card-bw: 1px; --card-shadow: none;
+    --ctl-h: 2.25rem; --ctl-h-sm: 2rem; --chip-h: 2rem;
+    --card-pad: 1.25rem; --grid-gap: 1rem;
+    --font-head: inherit;
   }
 
   html {
@@ -60,6 +68,7 @@
 
   h1, h2, h3, h4 {
     letter-spacing: -0.02em;
+    font-family: var(--font-head);
   }
 
   ::selection {
@@ -86,7 +95,9 @@
 
   /* 흰 카드 */
   .card {
-    @apply bg-white rounded-2xl border border-zinc-200/80;
+    @apply bg-white rounded-2xl border-zinc-200/80;
+    border-width: var(--card-bw);
+    box-shadow: var(--card-shadow);
   }
   .card-hover {
     @apply transition-[border-color,box-shadow] duration-150 hover:border-zinc-300 hover:shadow-sm;
@@ -94,11 +105,14 @@
 
   /* 버튼 */
   .btn {
-    @apply inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg text-[13px] font-semibold
+    @apply inline-flex items-center justify-center gap-1.5 px-3.5 text-[13px] font-semibold
            whitespace-nowrap transition-colors duration-150 disabled:opacity-40 disabled:pointer-events-none;
+    height: var(--ctl-h);
+    border-radius: var(--r-btn);
   }
   .btn-sm {
-    @apply h-8 px-3 text-xs;
+    @apply px-3 text-xs;
+    height: var(--ctl-h-sm);
   }
   .btn-primary {
     @apply bg-ink text-on-ink hover:bg-ink-hover;
@@ -116,8 +130,10 @@
 
   /* 선택 칩 (필터·분야 탭) */
   .chip {
-    @apply inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium whitespace-nowrap
+    @apply inline-flex items-center gap-1.5 px-3 text-[13px] font-medium whitespace-nowrap
            border border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-900 transition-colors;
+    height: var(--chip-h);
+    border-radius: var(--r-chip);
   }
   .chip-active {
     @apply bg-ink border-ink text-on-ink hover:text-on-ink hover:border-ink;
@@ -136,8 +152,9 @@
 
   /* 입력 */
   .input {
-    @apply w-full h-9 px-3 rounded-lg border border-zinc-200 bg-white text-[13px] text-zinc-900 placeholder:text-zinc-400
+    @apply w-full px-3 rounded-lg border border-zinc-200 bg-white text-[13px] text-zinc-900 placeholder:text-zinc-400
            focus:outline-none focus:border-zinc-400 focus:ring-4 focus:ring-zinc-900/5 transition;
+    height: var(--ctl-h);
   }
 
   /* 작은 뱃지 */

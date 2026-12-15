@@ -17,6 +17,7 @@
           for (var k in c.vars) r.style.setProperty(k, c.vars[k]);
           r.style.colorScheme = c.dark ? 'dark' : 'light';
           document.querySelector('meta[name="theme-color"]').setAttribute('content', c.meta);
+          if (c.font) document.write('<link rel="stylesheet" href="' + c.font + '">');
         }
       } catch (e) {}
     </script>

@@ -154,11 +154,11 @@ const ApplicationsPage = () => {
       </div>
 
       {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-[var(--grid-gap)]">
           {[1, 2, 3].map((n) => <div key={n} className="skeleton h-48" />)}
         </div>
       ) : filteredApps.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-[var(--grid-gap)]">
           {filteredApps.map((contest) => (
             <article
               key={contest.id}

@@ -4,6 +4,7 @@ import DDayBadge from './DDayBadge';
 import { SourcePopover } from './SourceLinks';
 import { bookmarkApi, applicationApi, hiddenApi } from '../../services/api';
 import { matchTags } from '../../utils/matchTags';
+import { useContestLayout } from './ContestGrid';
 
 const ICON = { strokeWidth: 1.75 };
 
@@ -11,6 +12,7 @@ const ContestCard = ({ contest, onSelect, onBookmarkChanged, onApplicationChange
   const [isBookmarked, setIsBookmarked] = useState(Boolean(contest.is_bookmarked));
   const [isApplied, setIsApplied] = useState(Boolean(contest.is_applied));
   const [busy, setBusy] = useState(false);
+  const layout = useContestLayout();
 
   useEffect(() => setIsBookmarked(Boolean(contest.is_bookmarked)), [contest.is_bookmarked, contest.id]);
   useEffect(() => setIsApplied(Boolean(contest.is_applied)), [contest.is_applied, contest.id]);
@@ -50,10 +52,112 @@ const ContestCard = ({ contest, onSelect, onBookmarkChanged, onApplicationChange
   const tags = matchTags(contest);
   const faded = contest.is_archived || contest.dday < 0;
 
+  const actionButtons = (
+    <>
+      {onHiddenChanged && !isBookmarked && !isApplied && (
+        <button
+          onClick={toggleHidden}
+          disabled={busy}
+          className="icon-btn text-zinc-300 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100"
+          title={contest.is_hidden ? '다시 보이기' : '관심 없음 (목록에서 숨기기)'}
+          aria-label={contest.is_hidden ? '다시 보이기' : '관심 없음'}
+        >
+          {contest.is_hidden ? <Eye className="w-4 h-4" {...ICON} /> : <EyeOff className="w-4 h-4" {...ICON} />}
+        </button>
+      )}
+      <button
+        onClick={toggleApplied}
+        disabled={busy}
+        className={`icon-btn ${isApplied ? 'text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50' : ''}`}
+        title={isApplied ? '접수 완료 해제' : '접수 완료 표시'}
+        aria-label={isApplied ? '접수 완료 해제' : '접수 완료 표시'}
+        aria-pressed={isApplied}
+      >
+        <CircleCheck className="w-[18px] h-[18px]" {...ICON} />
+      </button>
+      <button
+        onClick={toggleBookmark}
+        disabled={busy}
+        className={`icon-btn ${isBookmarked ? 'text-zinc-900 hover:text-zinc-900' : ''}`}
+        title={isBookmarked ? '북마크 해제' : '북마크'}
+        aria-label={isBookmarked ? '북마크 해제' : '북마크'}
+        aria-pressed={isBookmarked}
+      >
+        <Bookmark className={`w-[18px] h-[18px] ${isBookmarked ? 'fill-current' : ''}`} {...ICON} />
+      </button>
+    </>
+  );
+
+  const deadline = contest.end_date ? contest.end_date.replace(/-/g, '.') : '미확인';
+
+  // ── 목록 보기: 한 줄 ──
+  if (layout === 'list') {
+    return (
+      <article
+        onClick={() => onSelect && onSelect(contest)}
+        className={`group flex items-center gap-3 sm:gap-4 px-4 py-3 cursor-pointer transition-colors hover:bg-zinc-50 ${faded ? 'opacity-70' : ''}`}
+      >
+        <div className="hidden sm:flex w-[76px] shrink-0">
+          <DDayBadge dday={contest.dday} />
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 mb-1 sm:hidden">
+            <DDayBadge dday={contest.dday} />
+            {isApplied && <span className="badge bg-emerald-50 text-emerald-700">접수 완료</span>}
+          </div>
+          <h3 className="flex items-center gap-1.5 min-w-0 text-[14px] font-semibold text-zinc-900 tracking-snug">
+            <span className="truncate">{contest.title}</span>
+            {contest.is_new && <span className="shrink-0 text-[10px] font-semibold text-rose-500 tracking-wide">NEW</span>}
+            {isApplied && <span className="hidden sm:inline-flex badge bg-emerald-50 text-emerald-700 shrink-0">접수 완료</span>}
+          </h3>
+          <p className="mt-0.5 text-[12px] text-zinc-500 truncate">
+            {contest.organizer || contest.category}
+            <span className="md:hidden num">
+              <span className="text-zinc-300"> · </span>마감 {deadline}
+              {contest.prize && <><span className="text-zinc-300"> · </span>{contest.prize}</>}
+            </span>
+          </p>
+        </div>
+
+        <div className="hidden lg:flex w-36 shrink-0 items-center gap-1 overflow-hidden">
+          {tags.length > 0 ? (
+            <span className="badge badge-match truncate" title="맞춤 설정과 일치">{tags[0]}</span>
+          ) : contest.category ? (
+            <span className="badge badge-neutral truncate">{contest.category}</span>
+          ) : null}
+        </div>
+        <div className="hidden md:block w-28 shrink-0 text-[13px] font-semibold text-zinc-900 truncate num">
+          {contest.prize || <span className="font-normal text-zinc-300">-</span>}
+        </div>
+        <div className="hidden md:block w-[84px] shrink-0 text-[13px] text-zinc-600 num">
+          {deadline}
+          {contest.date_unverified && <span className="block text-[11px] text-amber-700">원문 확인</span>}
+        </div>
+
+        <div className="flex items-center shrink-0 -mr-1.5">
+          {actionButtons}
+          <a
+            href={sources[0]?.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className="icon-btn hidden sm:inline-flex"
+            title="원문 보기"
+            aria-label="원문 보기"
+          >
+            <ArrowUpRight className="w-4 h-4" {...ICON} />
+          </a>
+        </div>
+      </article>
+    );
+  }
+
+  // ── 카드 보기 ──
   return (
     <article
       onClick={() => onSelect && onSelect(contest)}
-      className={`group relative bg-white rounded-2xl border p-5 flex flex-col cursor-pointer transition-[border-color,box-shadow] duration-150 hover:shadow-sm ${
+      className={`group relative bg-white rounded-2xl border-[length:var(--card-bw)] shadow-[var(--card-shadow)] p-[var(--card-pad)] flex flex-col cursor-pointer transition-[border-color,box-shadow] duration-150 hover:shadow-sm ${
         isApplied ? 'border-emerald-200 hover:border-emerald-300' : 'border-zinc-200/80 hover:border-zinc-300'
       } ${faded ? 'opacity-70' : ''}`}
     >
@@ -72,37 +176,7 @@ const ContestCard = ({ contest, onSelect, onBookmarkChanged, onApplicationChange
         </div>
 
         <div className="flex items-center -mr-1.5 shrink-0">
-          {onHiddenChanged && !isBookmarked && !isApplied && (
-            <button
-              onClick={toggleHidden}
-              disabled={busy}
-              className="icon-btn text-zinc-300 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100"
-              title={contest.is_hidden ? '다시 보이기' : '관심 없음 (목록에서 숨기기)'}
-              aria-label={contest.is_hidden ? '다시 보이기' : '관심 없음'}
-            >
-              {contest.is_hidden ? <Eye className="w-4 h-4" {...ICON} /> : <EyeOff className="w-4 h-4" {...ICON} />}
-            </button>
-          )}
-          <button
-            onClick={toggleApplied}
-            disabled={busy}
-            className={`icon-btn ${isApplied ? 'text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50' : ''}`}
-            title={isApplied ? '접수 완료 해제' : '접수 완료 표시'}
-            aria-label={isApplied ? '접수 완료 해제' : '접수 완료 표시'}
-            aria-pressed={isApplied}
-          >
-            <CircleCheck className="w-[18px] h-[18px]" {...ICON} />
-          </button>
-          <button
-            onClick={toggleBookmark}
-            disabled={busy}
-            className={`icon-btn ${isBookmarked ? 'text-zinc-900 hover:text-zinc-900' : ''}`}
-            title={isBookmarked ? '북마크 해제' : '북마크'}
-            aria-label={isBookmarked ? '북마크 해제' : '북마크'}
-            aria-pressed={isBookmarked}
-          >
-            <Bookmark className={`w-[18px] h-[18px] ${isBookmarked ? 'fill-current' : ''}`} {...ICON} />
-          </button>
+          {actionButtons}
         </div>
       </div>
 
@@ -125,7 +199,7 @@ const ContestCard = ({ contest, onSelect, onBookmarkChanged, onApplicationChange
         <div className="flex items-baseline gap-3">
           <dt className="w-8 shrink-0 text-zinc-400">마감</dt>
           <dd className="text-zinc-700 num">
-            {contest.end_date ? contest.end_date.replace(/-/g, '.') : '미확인'}
+            {deadline}
             {contest.date_unverified && <span className="text-amber-700"> · 원문 확인</span>}
           </dd>
         </div>

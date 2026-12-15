@@ -33,6 +33,14 @@ export default {
         rose: shades('rose', [50, 100, 500, 600, 700]),
         amber: shades('amber', [50, 100, 700, 800]),
       },
+      // 모서리 둥글기도 테마 값(--r-*)을 따른다. 기본 테마 값은 Tailwind 원래 값과 같다
+      borderRadius: {
+        sm: 'var(--r-sm)',
+        md: 'var(--r-md)',
+        lg: 'var(--r-lg)',
+        xl: 'var(--r-xl)',
+        '2xl': 'var(--r-2xl)',
+      },
       letterSpacing: {
         tightest: '-0.03em',
         snug: '-0.02em',

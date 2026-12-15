@@ -58,6 +58,23 @@ const BASE_DARK = {
   ...STATUS_DARK,
 };
 
+// ───── 모양: 모서리 둥글기·카드 테두리/그림자·버튼 높이(촘촘함)·제목 글꼴 ─────
+// r-*        : Tailwind rounded-sm ~ rounded-2xl 이 이 값을 쓴다 (r-2xl = 카드·창)
+// r-btn      : 버튼, r-chip : 분야 칩
+// card-bw    : 카드 테두리 두께 (0이면 테두리 없이 면 색으로만 구분)
+// ctl-h      : 버튼·입력창 높이, chip-h : 칩 높이, card-pad : 카드 안쪽 여백, grid-gap : 카드 사이 간격
+const SHAPE_DEFAULT = {
+  'r-sm': '2px', 'r-md': '6px', 'r-lg': '8px', 'r-xl': '12px', 'r-2xl': '16px',
+  'r-btn': '8px', 'r-chip': '9999px',
+  'card-bw': '1px', 'card-shadow': 'none',
+  'ctl-h': '2.25rem', 'ctl-h-sm': '2rem', 'chip-h': '2rem',
+  'card-pad': '1.25rem', 'grid-gap': '1rem',
+  'font-head': 'inherit',
+};
+
+const SERIF = '"Noto Serif KR", "Nanum Myeongjo", "AppleMyungjo", serif';
+const SERIF_HREF = 'https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@600;700&display=swap';
+
 // group: 'light' | 'dark' — 고르는 화면에서 묶어 보여 줄 때 쓴다.
 // inspired: 어떤 앱의 분위기를 참고했는지 (화면에는 보이지 않음, 관리용 메모)
 export const THEMES = [
@@ -73,6 +90,11 @@ export const THEMES = [
   {
     id: 'paper', name: '페이퍼', desc: '종이처럼 따뜻한 미색과 먹색', dark: false,
     inspired: '메모·문서 앱',
+    shape: { // 문서처럼: 거의 각진 모서리, 넉넉한 여백, 명조 제목
+      'r-sm': '2px', 'r-md': '3px', 'r-lg': '4px', 'r-xl': '6px', 'r-2xl': '6px',
+      'r-btn': '4px', 'r-chip': '4px', 'card-pad': '1.5rem', 'font-head': SERIF,
+    },
+    font: SERIF_HREF,
     colors: {
       ...BASE_LIGHT,
       ...zinc({
@@ -87,6 +109,12 @@ export const THEMES = [
   {
     id: 'blue', name: '블루', desc: '시원한 파랑과 푸른 회색', dark: false,
     inspired: '금융·송금 앱',
+    shape: { // 크고 둥근 카드, 테두리 없이 회색 바탕 위 흰 면, 큼직한 버튼
+      'r-md': '8px', 'r-lg': '12px', 'r-xl': '16px', 'r-2xl': '22px',
+      'r-btn': '12px', 'card-bw': '0px',
+      'ctl-h': '2.5rem', 'ctl-h-sm': '2.125rem', 'chip-h': '2.25rem',
+      'card-pad': '1.5rem', 'grid-gap': '0.75rem',
+    },
     colors: {
       ...BASE_LIGHT,
       ...zinc({
@@ -101,6 +129,9 @@ export const THEMES = [
   {
     id: 'green', name: '그린', desc: '산뜻한 초록 포인트', dark: false,
     inspired: '포털 검색 앱',
+    shape: { // 단정한 중간 둥글기
+      'r-lg': '6px', 'r-xl': '10px', 'r-2xl': '12px', 'r-btn': '6px',
+    },
     colors: {
       ...BASE_LIGHT,
       ...zinc({
@@ -115,6 +146,10 @@ export const THEMES = [
   {
     id: 'yellow', name: '옐로우', desc: '밝은 노랑 버튼과 검정 글자', dark: false,
     inspired: '메신저 앱',
+    shape: { // 말풍선처럼 둥글고, 테두리 대신 옅은 그림자
+      'r-lg': '10px', 'r-xl': '14px', 'r-2xl': '20px', 'r-btn': '10px',
+      'card-bw': '0px', 'card-shadow': '0 1px 2px rgb(0 0 0 / 0.06), 0 1px 6px rgb(0 0 0 / 0.04)',
+    },
     colors: {
       ...BASE_LIGHT,
       canvas: '#F6F6F6',
@@ -125,6 +160,12 @@ export const THEMES = [
   {
     id: 'midnight', name: '미드나잇', desc: '푸른 기가 도는 어둠과 보라 포인트', dark: true,
     inspired: '게이머 채팅 앱',
+    shape: { // 촘촘하고 각진 채팅 앱 느낌
+      'r-md': '4px', 'r-lg': '4px', 'r-xl': '8px', 'r-2xl': '8px',
+      'r-btn': '4px', 'r-chip': '4px', 'card-bw': '0px',
+      'ctl-h': '2rem', 'ctl-h-sm': '1.75rem', 'chip-h': '1.75rem',
+      'card-pad': '1rem', 'grid-gap': '0.5rem',
+    },
     colors: {
       ...BASE_DARK,
       ...zinc({
@@ -140,6 +181,10 @@ export const THEMES = [
   {
     id: 'cinema', name: '시네마', desc: '새까만 바탕과 빨강 포인트', dark: true,
     inspired: '영상 스트리밍 앱',
+    shape: { // 포스터처럼 각진 타일, 좁은 간격
+      'r-md': '3px', 'r-lg': '4px', 'r-xl': '4px', 'r-2xl': '4px',
+      'r-btn': '4px', 'r-chip': '4px', 'card-bw': '0px', 'grid-gap': '0.5rem',
+    },
     colors: {
       ...BASE_DARK,
       ...zinc({
@@ -155,6 +200,11 @@ export const THEMES = [
   {
     id: 'music', name: '뮤직', desc: '어두운 바탕과 선명한 초록', dark: true,
     inspired: '음악 스트리밍 앱',
+    shape: { // 둥근 알약 버튼, 테두리 없는 카드
+      'r-lg': '6px', 'r-xl': '8px', 'r-2xl': '8px',
+      'r-btn': '9999px', 'card-bw': '0px',
+      'ctl-h': '2.5rem', 'chip-h': '2.25rem', 'grid-gap': '0.75rem',
+    },
     colors: {
       ...BASE_DARK,
       ...zinc({
@@ -181,8 +231,20 @@ const hexToChannels = (hex) => {
 };
 
 // 테마 → { '--zinc-50': '250 250 250', ... } (Tailwind가 rgb(var(--x) / 투명도)로 읽는다)
-export const themeVars = (theme) =>
-  Object.fromEntries(Object.entries(theme.colors).map(([k, v]) => [`--${k}`, hexToChannels(v)]));
+// 모양 값은 그대로 ({ '--r-2xl': '16px', ... })
+export const themeVars = (theme) => ({
+  ...Object.fromEntries(Object.entries(theme.colors).map(([k, v]) => [`--${k}`, hexToChannels(v)])),
+  ...Object.fromEntries(Object.entries({ ...SHAPE_DEFAULT, ...theme.shape }).map(([k, v]) => [`--${k}`, v])),
+});
+
+// 제목 글꼴이 따로 있는 테마는 그 글꼴을 고를 때만 불러온다
+export const loadFont = (href) => {
+  if (!href || document.querySelector(`link[href="${href}"]`)) return;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = href;
+  document.head.appendChild(link);
+};
 
 // 미리보기 상자 등에 그 테마 색을 입힐 때 쓰는 style 객체
 export const themeStyle = (theme) => ({ ...themeVars(theme), colorScheme: theme.dark ? 'dark' : 'light' });
@@ -211,12 +273,13 @@ const apply = (pref) => {
   Object.entries(vars).forEach(([k, v]) => root.style.setProperty(k, v));
   root.style.colorScheme = theme.dark ? 'dark' : 'light';
   root.dataset.theme = theme.id;
+  loadFont(theme.font);
 
   const meta = theme.colors.canvas;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', meta);
 
   try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify({ pref, id: theme.id, dark: theme.dark, vars, meta }));
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ pref, id: theme.id, dark: theme.dark, vars, meta, font: theme.font }));
   } catch {}
 };
 
