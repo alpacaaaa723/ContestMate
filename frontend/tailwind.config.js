@@ -1,3 +1,7 @@
+// CSS 변수(공백으로 나눈 RGB 값)를 Tailwind 색으로 — bg-zinc-100/60 같은 투명도도 그대로 된다
+const v = (name) => `rgb(var(--${name}) / <alpha-value>)`;
+const shades = (name, steps) => Object.fromEntries(steps.map((n) => [n, v(`${name}-${n}`)]));
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: [
@@ -14,18 +18,20 @@ export default {
         ],
       },
       colors: {
-        // 무채색 중심 톤. 주요 액션은 차콜(ink), 아주 드물게 쓰는 포인트는 딥 인디고(accent)
-        canvas: '#FAFAFA',
+        // 모든 색은 CSS 변수로 연결해 테마(src/theme/themes.js)에 따라 바뀐다.
+        // 기본 테마: 무채색 중심. 주요 액션은 차콜(ink), 아주 드물게 쓰는 포인트는 딥 인디고(accent)
+        white: v('white'),
+        canvas: v('canvas'),
         ink: {
-          DEFAULT: '#18181B',
-          hover: '#27272A',
+          DEFAULT: v('ink'),
+          hover: v('ink-hover'),
         },
-        accent: {
-          50: '#EEF2FF',
-          100: '#E0E7FF',
-          600: '#4338CA',
-          700: '#3730A3',
-        },
+        'on-ink': v('on-ink'),
+        accent: shades('accent', [50, 100, 600, 700]),
+        zinc: shades('zinc', [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]),
+        emerald: shades('emerald', [50, 100, 200, 300, 400, 500, 600, 700, 800]),
+        rose: shades('rose', [50, 100, 500, 600, 700]),
+        amber: shades('amber', [50, 100, 700, 800]),
       },
       letterSpacing: {
         tightest: '-0.03em',

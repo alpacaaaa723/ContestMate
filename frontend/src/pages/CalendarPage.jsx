@@ -177,7 +177,7 @@ const CalendarPage = () => {
       {/* 날짜를 눌렀을 때: 그날 마감 공모전 */}
       {dateModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-zinc-900/40 animate-fadeIn"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/40 animate-fadeIn"
           onClick={() => setDateModalOpen(false)}
         >
           <div

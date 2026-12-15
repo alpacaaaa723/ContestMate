@@ -108,7 +108,7 @@ export default function InstallPrompt() {
 
       {/* iOS Safari 전용 홈 화면 추가 안내 */}
       {showIOSModal && (
-        <div className="fixed inset-0 z-50 bg-zinc-900/40 flex items-end sm:items-center justify-center p-4 animate-fadeIn">
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-4 animate-fadeIn">
           <div className="bg-white rounded-2xl p-6 max-w-sm w-full text-zinc-900 shadow-pop animate-slideUp">
             <div className="flex items-center justify-between mb-5">
               <h3 className="font-bold text-base tracking-snug">아이폰에서 앱 설치하기</h3>

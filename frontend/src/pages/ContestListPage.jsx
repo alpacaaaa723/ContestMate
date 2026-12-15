@@ -220,7 +220,7 @@ const ContestListPage = () => {
                 key={n}
                 onClick={() => goPage(n)}
                 aria-current={n === page ? 'page' : undefined}
-                className={`w-8 h-8 rounded-lg text-[13px] font-medium transition-colors ${n === page ? 'bg-ink text-white' : 'text-zinc-600 hover:bg-zinc-100'}`}
+                className={`w-8 h-8 rounded-lg text-[13px] font-medium transition-colors ${n === page ? 'bg-ink text-on-ink' : 'text-zinc-600 hover:bg-zinc-100'}`}
               >
                 {n}
               </button>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, X, CircleCheck, Download, Upload } from 'lucide-react';
 import { preferenceApi, backupApi, hiddenApi, contestApi, CATEGORIES } from '../services/api';
+import ThemePicker from '../components/common/ThemePicker';
 
 const availableCategories = CATEGORIES;
 
@@ -147,7 +148,7 @@ const PreferencesPage = () => {
   return (
     <div className="max-w-4xl space-y-8 animate-fadeIn pb-12">
       {toastMessage && (
-        <div role="status" className="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 md:left-auto md:right-6 md:translate-x-0 z-50 bg-ink text-white px-4 py-2.5 rounded-xl shadow-pop flex items-center gap-2 text-[13px] font-medium animate-slideUp">
+        <div role="status" className="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 md:left-auto md:right-6 md:translate-x-0 z-50 bg-ink text-on-ink px-4 py-2.5 rounded-xl shadow-pop flex items-center gap-2 text-[13px] font-medium animate-slideUp">
           <CircleCheck className="w-4 h-4 text-emerald-400" strokeWidth={1.75} />
           <span>{toastMessage}</span>
         </div>
@@ -309,6 +310,16 @@ const PreferencesPage = () => {
           </button>
         </div>
       </form>
+
+      <section className="card px-5 sm:px-7 py-6 grid grid-cols-1 md:grid-cols-[220px_1fr] gap-3 md:gap-8">
+        <div>
+          <h2 className="section-title">화면 테마</h2>
+          <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
+            고르면 바로 바뀌고, 이 브라우저에 기억돼요. 저장 버튼은 누르지 않아도 돼요.
+          </p>
+        </div>
+        <ThemePicker />
+      </section>
 
       <section className="card px-5 sm:px-7 py-6 grid grid-cols-1 md:grid-cols-[220px_1fr] gap-3 md:gap-8">
         <div>

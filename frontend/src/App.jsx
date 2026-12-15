@@ -22,7 +22,7 @@ function App() {
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
         <div 
-          className="fixed inset-0 z-50 bg-zinc-900/40 md:hidden animate-fadeIn"
+          className="fixed inset-0 z-50 bg-black/40 md:hidden animate-fadeIn"
           onClick={() => setMobileMenuOpen(false)}
         >
           <div 

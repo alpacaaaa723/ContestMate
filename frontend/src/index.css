@@ -4,11 +4,48 @@
 
 /* ─────────────── 기본 ─────────────── */
 @layer base {
+  /* 기본 테마 색 (src/theme/themes.js의 '기본'과 같은 값).
+     다른 테마는 앱이 <html>에 이 변수들을 덮어써서 바꾼다. */
   :root {
-    --canvas: #fafafa;
-    --surface: #ffffff;
-    --ink: #18181b;
-    --line: #e4e4e7;
+    color-scheme: light;
+    --zinc-50: 250 250 250;
+    --zinc-100: 244 244 245;
+    --zinc-200: 228 228 231;
+    --zinc-300: 212 212 216;
+    --zinc-400: 161 161 170;
+    --zinc-500: 113 113 122;
+    --zinc-600: 82 82 91;
+    --zinc-700: 63 63 70;
+    --zinc-800: 39 39 42;
+    --zinc-900: 24 24 27;
+    --zinc-950: 9 9 11;
+    --white: 255 255 255;
+    --canvas: 250 250 250;
+    --ink: 24 24 27;
+    --ink-hover: 39 39 42;
+    --on-ink: 255 255 255;
+    --accent-50: 238 242 255;
+    --accent-100: 224 231 255;
+    --accent-600: 67 56 202;
+    --accent-700: 55 48 163;
+    --emerald-50: 236 253 245;
+    --emerald-100: 209 250 229;
+    --emerald-200: 167 243 208;
+    --emerald-300: 110 231 183;
+    --emerald-400: 52 211 153;
+    --emerald-500: 16 185 129;
+    --emerald-600: 5 150 105;
+    --emerald-700: 4 120 87;
+    --emerald-800: 6 95 70;
+    --rose-50: 255 241 242;
+    --rose-100: 255 228 230;
+    --rose-500: 244 63 94;
+    --rose-600: 225 29 72;
+    --rose-700: 190 18 60;
+    --amber-50: 255 251 235;
+    --amber-100: 254 243 199;
+    --amber-700: 180 83 9;
+    --amber-800: 146 64 14;
   }
 
   html {
@@ -26,7 +63,7 @@
   }
 
   ::selection {
-    @apply bg-zinc-900 text-white;
+    @apply bg-ink text-on-ink;
   }
 
   :focus-visible {
@@ -64,7 +101,7 @@
     @apply h-8 px-3 text-xs;
   }
   .btn-primary {
-    @apply bg-ink text-white hover:bg-ink-hover;
+    @apply bg-ink text-on-ink hover:bg-ink-hover;
   }
   .btn-secondary {
     @apply bg-white text-zinc-700 border border-zinc-200 hover:bg-zinc-50 hover:border-zinc-300;
@@ -83,7 +120,7 @@
            border border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-900 transition-colors;
   }
   .chip-active {
-    @apply bg-ink border-ink text-white hover:text-white hover:border-ink;
+    @apply bg-ink border-ink text-on-ink hover:text-on-ink hover:border-ink;
   }
 
   /* 세그먼트 탭 */
@@ -137,17 +174,17 @@
 
 /* ─────────────── FullCalendar ─────────────── */
 .fc {
-  --fc-border-color: #f0f0f2;
-  --fc-today-bg-color: #fafafa;
-  --fc-page-bg-color: #ffffff;
-  --fc-neutral-bg-color: #fafafa;
-  --fc-button-text-color: #3f3f46;
-  --fc-button-bg-color: #ffffff;
-  --fc-button-border-color: #e4e4e7;
-  --fc-button-hover-bg-color: #f4f4f5;
-  --fc-button-hover-border-color: #d4d4d8;
-  --fc-button-active-bg-color: #18181b;
-  --fc-button-active-border-color: #18181b;
+  --fc-border-color: rgb(var(--zinc-100));
+  --fc-today-bg-color: rgb(var(--zinc-50));
+  --fc-page-bg-color: rgb(var(--white));
+  --fc-neutral-bg-color: rgb(var(--zinc-50));
+  --fc-button-text-color: rgb(var(--zinc-700));
+  --fc-button-bg-color: rgb(var(--white));
+  --fc-button-border-color: rgb(var(--zinc-200));
+  --fc-button-hover-bg-color: rgb(var(--zinc-100));
+  --fc-button-hover-border-color: rgb(var(--zinc-300));
+  --fc-button-active-bg-color: rgb(var(--ink));
+  --fc-button-active-border-color: rgb(var(--ink));
   --fc-event-resizer-thickness: 8px;
   font-variant-numeric: tabular-nums;
 }
@@ -163,13 +200,13 @@
 
 .fc .fc-button-primary:not(:disabled).fc-button-active,
 .fc .fc-button-primary:not(:disabled):active {
-  color: #ffffff;
+  color: rgb(var(--on-ink));
 }
 
 .fc .fc-button-primary:disabled {
-  background: #ffffff;
-  color: #a1a1aa;
-  border-color: #e4e4e7;
+  background: rgb(var(--white));
+  color: rgb(var(--zinc-400));
+  border-color: rgb(var(--zinc-200));
   opacity: 1;
 }
 
@@ -189,25 +226,25 @@
   font-size: 1.125rem !important;
   font-weight: 700 !important;
   letter-spacing: -0.02em;
-  color: #18181b;
+  color: rgb(var(--zinc-900));
 }
 
 .fc .fc-col-header-cell-cushion {
   font-size: 0.75rem;
   font-weight: 500;
-  color: #71717a;
+  color: rgb(var(--zinc-500));
   padding: 8px 4px;
 }
 
 .fc .fc-daygrid-day-number {
   font-size: 0.75rem;
-  color: #52525b;
+  color: rgb(var(--zinc-600));
   padding: 6px 8px;
 }
 
 .fc .fc-day-today .fc-daygrid-day-number {
-  background: #18181b;
-  color: #ffffff;
+  background: rgb(var(--ink));
+  color: rgb(var(--on-ink));
   border-radius: 9999px;
   min-width: 22px;
   height: 22px;
@@ -219,7 +256,7 @@
 }
 
 .fc-theme-standard td, .fc-theme-standard th, .fc-theme-standard .fc-scrollgrid {
-  border-color: #f0f0f2 !important;
+  border-color: rgb(var(--zinc-100)) !important;
 }
 
 .fc-daygrid-event {
@@ -238,7 +275,7 @@
 
 .fc .fc-daygrid-more-link {
   font-size: 0.7rem;
-  color: #71717a;
+  color: rgb(var(--zinc-500));
 }
 
 /* 휴대폰: 캘린더 위쪽 버튼 줄 정리 (제목은 윗줄, 버튼은 아랫줄 양쪽) */

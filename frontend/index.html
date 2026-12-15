@@ -7,6 +7,19 @@
     
     <!-- PWA & Mobile Web App Meta -->
     <meta name="theme-color" content="#FAFAFA" />
+    <!-- 고른 화면 테마를 첫 화면부터 적용 (안 하면 기본 색이 잠깐 보였다가 바뀜). src/theme/themes.js가 이 값을 저장한다 -->
+    <script>
+      try {
+        var c = JSON.parse(localStorage.getItem('cm-theme-cache') || 'null');
+        var wantDark = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
+        if (c && c.vars && !(c.pref === 'system' && c.dark !== wantDark)) {
+          var r = document.documentElement;
+          for (var k in c.vars) r.style.setProperty(k, c.vars[k]);
+          r.style.colorScheme = c.dark ? 'dark' : 'light';
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', c.meta);
+        }
+      } catch (e) {}
+    </script>
     <meta name="description" content="공모전 사이트 8곳을 매일 모아 같은 공모전은 하나로 묶고, 맞춤 추천과 D-day 마감 캘린더로 관리" />
     
     <!-- Web App Manifest -->

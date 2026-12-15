@@ -312,10 +312,11 @@ export const contestApi = {
 };
 
 // ───────────── 캘린더 ─────────────
-// 캘린더 이벤트 색: 파스텔 배경 + 진한 글자 [배경, 글자]
-const ddayColor = (d) => (d <= 3 ? ['#FFE4E6', '#BE123C'] : d <= 7 ? ['#FEF3C7', '#B45309'] : ['#F4F4F5', '#3F3F46']);
-const APPLIED_COLOR = ['#D1FAE5', '#047857'];
-const EXPIRED_COLOR = ['#FAFAFA', '#A1A1AA'];
+// 캘린더 이벤트 색: 파스텔 배경 + 진한 글자 [배경, 글자] — 테마 색 변수라 다크 테마에서도 맞게 바뀐다
+const tc = (name) => `rgb(var(--${name}))`;
+const ddayColor = (d) => (d <= 3 ? [tc('rose-100'), tc('rose-700')] : d <= 7 ? [tc('amber-100'), tc('amber-700')] : [tc('zinc-100'), tc('zinc-700')]);
+const APPLIED_COLOR = [tc('emerald-100'), tc('emerald-700')];
+const EXPIRED_COLOR = [tc('zinc-50'), tc('zinc-400')];
 
 export const calendarApi = {
   getEvents: async (params = {}) => {
