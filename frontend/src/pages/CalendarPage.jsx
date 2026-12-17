@@ -52,7 +52,8 @@ const CalendarPage = () => {
   // Handle Event Click
   const handleEventClick = async (info) => {
     info.jsEvent.preventDefault();
-    const contestId = info.event.id;
+    // 발표일 일정은 id 뒤에 __announce가 붙어 있어서 원래 공모전 id를 씀
+    const contestId = info.event.extendedProps?.contest_id || info.event.id;
     try {
       const detail = await contestApi.getContestDetail(contestId);
       setSelectedContest(detail);

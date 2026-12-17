@@ -34,7 +34,10 @@ class LinkareerCollector(BaseCollector):
                 continue
             seen.add(aid)
             close = act.get("recruitCloseAt")
-            end = ymd(datetime.fromtimestamp(close / 1000).date()) if close else None
+            # 마감 시각은 한국 시간 기준 (GitHub Actions도 TZ=Asia/Seoul로 실행)
+            close_dt = datetime.fromtimestamp(close / 1000) if close else None
+            end = ymd(close_dt.date()) if close_dt else None
+            end_time = close_dt.strftime("%H:%M") if close_dt and close_dt.strftime("%H:%M") != "00:00" else None
             if not end or end < ymd(today()):
                 continue
             thumb = None
@@ -46,6 +49,7 @@ class LinkareerCollector(BaseCollector):
                 organizer=act.get("organizationName"),
                 kind=kind if kind == "대외활동" else None,
                 end_date=end,
+                end_time=end_time,
                 source=self.source_name,
                 source_url=f"{self.base_url}/activity/{aid}",
                 thumbnail_url=thumb,

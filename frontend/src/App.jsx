@@ -1,4 +1,5 @@
-import React, { useState, Suspense, lazy } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
+import { reminderApi } from './services/api';
 import { Routes, Route } from 'react-router-dom';
 import Sidebar from './components/common/Sidebar';
 import Navbar from './components/common/Navbar';
@@ -14,6 +15,11 @@ import BottomNav from './components/common/BottomNav';
 
 function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // 앱을 열 때 오늘 알릴 마감이 있으면 알림 (알림을 켠 경우만)
+  useEffect(() => {
+    reminderApi.checkNow().catch(() => {});
+  }, []);
 
   return (
     <div className="flex h-screen bg-canvas overflow-hidden">

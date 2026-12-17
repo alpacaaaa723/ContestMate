@@ -10,6 +10,8 @@ const KEYS = {
   preferences: 'contestmate_preferences',
   snapshots: 'contestmate_snapshots',
   hidden: 'contestmate_hidden',
+  checklists: 'contestmate_checklists',
+  reminders: 'contestmate_reminders',
   migrated: 'contestmate_migrated_v2',
   backupV1: 'contestmate_backup_v1',
 };
@@ -68,7 +70,7 @@ const getHidden = () => {
 const setHidden = (ids) => write(KEYS.hidden, Array.from(new Set(ids.map(String))));
 
 const SNAPSHOT_FIELDS = ['id', 'title', 'organizer', 'category', 'kind', 'target_type', 'prize',
-  'start_date', 'end_date', 'source', 'source_url', 'sources', 'homepage_url', 'thumbnail_url', 'date_unverified'];
+  'start_date', 'end_date', 'source', 'source_url', 'sources', 'homepage_url', 'thumbnail_url', 'end_time', 'flags', 'date_unverified'];
 const toSnapshot = (c) => Object.fromEntries(SNAPSHOT_FIELDS.filter((k) => c[k] != null).map((k) => [k, c[k]]));
 
 // ───────────── 날짜 ─────────────
@@ -179,6 +181,9 @@ const enrich = (c, state) => {
     is_hidden: state.hidden.includes(id),
     applied_at: app?.applied_at || null,
     application_memo: app?.memo || '',
+    announce_date: app?.announce_date || null,
+    result: app?.result || 'pending', // pending | won | lost
+    announce_dday: app?.announce_date ? calcDday(app.announce_date) : null,
   };
 };
 const userState = () => ({ bookmarks: getBookmarkIds(), apps: getApps(), hidden: getHidden() });
@@ -331,6 +336,7 @@ const tc = (name) => `rgb(var(--${name}))`;
 const ddayColor = (d) => (d <= 3 ? [tc('rose-100'), tc('rose-700')] : d <= 7 ? [tc('amber-100'), tc('amber-700')] : [tc('zinc-100'), tc('zinc-700')]);
 const APPLIED_COLOR = [tc('emerald-100'), tc('emerald-700')];
 const EXPIRED_COLOR = [tc('zinc-50'), tc('zinc-400')];
+const ANNOUNCE_COLOR = [tc('accent-100'), tc('accent-700')];
 
 export const calendarApi = {
   getEvents: async (params = {}) => {
@@ -352,6 +358,23 @@ export const calendarApi = {
     if (params.category && params.category !== '전체 분야' && params.category !== '전체') {
       items = items.filter((c) => c.category === params.category);
     }
+    // 접수한 공모전의 발표일도 달력에 (분야 필터만 적용, '마감 임박' 보기에서는 뺌)
+    const announces = params.deadline_within !== undefined ? [] : resolveMine(data, Object.keys(state.apps), state)
+      .filter((c) => c.announce_date)
+      .filter((c) => !params.category || params.category === '전체 분야' || params.category === '전체' || c.category === params.category)
+      .map((c) => {
+        const [color, text] = c.result === 'won' ? APPLIED_COLOR : c.result === 'lost' ? EXPIRED_COLOR : ANNOUNCE_COLOR;
+        return {
+          id: `${c.id}__announce`,
+          title: `발표 · ${c.title}`,
+          start: c.announce_date,
+          allDay: true,
+          backgroundColor: color,
+          borderColor: color,
+          textColor: text,
+          extendedProps: { contest_id: c.id, organizer: c.organizer, category: c.category, dday: c.announce_dday, is_announce: true },
+        };
+      });
     return items
       .filter((c) => c.end_date)
       .map((c) => {
@@ -375,7 +398,8 @@ export const calendarApi = {
             source_url: c.source_url,
           },
         };
-      });
+      })
+      .concat(announces);
   },
 };
 
@@ -435,6 +459,7 @@ export const applicationApi = {
     const id = String(contestId);
     const apps = getApps();
     apps[id] = {
+      ...apps[id],
       contest_id: id,
       status: 'applied',
       applied_at: apps[id]?.applied_at || new Date().toISOString(),
@@ -442,6 +467,15 @@ export const applicationApi = {
     };
     setApps(apps);
     return { status: 'success', memo: memo || '' };
+  },
+  // 발표일·결과 기록 (patch: { announce_date?: 'YYYY-MM-DD' | null, result?: 'pending'|'won'|'lost' })
+  updateResult: async (contestId, patch) => {
+    const id = String(contestId);
+    const apps = getApps();
+    if (!apps[id]) return null;
+    apps[id] = { ...apps[id], ...patch };
+    setApps(apps);
+    return apps[id];
   },
   removeApplication: async (contestId) => {
     const apps = getApps();
@@ -484,6 +518,7 @@ export const backupApi = {
     snapshots: getSnapshots(),
     hidden: getHidden(),
     preferences: getPrefs(),
+    checklists: read(KEYS.checklists, {}),
   }),
   // 기존 기록은 지우지 않고 합친다
   importData: (obj) => {
@@ -492,10 +527,153 @@ export const backupApi = {
     setApps({ ...(obj.applications || {}), ...getApps() });
     setSnapshots({ ...(obj.snapshots || {}), ...getSnapshots() });
     setHidden([...getHidden(), ...(obj.hidden || [])]);
+    if (obj.checklists) write(KEYS.checklists, { ...obj.checklists, ...read(KEYS.checklists, {}) });
     if (obj.preferences) write(KEYS.preferences, { ...getPrefs(), ...obj.preferences });
     return {
       bookmarks: (obj.bookmarks || []).length,
       applications: Object.keys(obj.applications || {}).length,
     };
+  },
+};
+
+// ───────────── 제출 체크리스트 (북마크한 공모전만) ─────────────
+// { [공모전 id]: [{ id, text, done }] } — 처음 열 때는 기본 항목을 보여 주고, 바꾸면 저장
+export const DEFAULT_CHECKLIST = ['요강·참가 자격 확인', '작품(기획서) 완성', '제출 파일 형식·용량 확인', '신청서·동의서 작성', '제출 완료 화면 저장'];
+const newItemId = () => Math.random().toString(36).slice(2, 9);
+export const checklistApi = {
+  get: (contestId) => {
+    const saved = read(KEYS.checklists, {})[String(contestId)];
+    if (Array.isArray(saved)) return saved;
+    return DEFAULT_CHECKLIST.map((text) => ({ id: newItemId(), text, done: false }));
+  },
+  set: (contestId, items) => {
+    const all = read(KEYS.checklists, {});
+    all[String(contestId)] = items;
+    write(KEYS.checklists, all);
+    return items;
+  },
+  progress: (contestId) => {
+    const saved = read(KEYS.checklists, {})[String(contestId)];
+    if (!Array.isArray(saved) || saved.length === 0) return null;
+    return { done: saved.filter((x) => x.done).length, total: saved.length };
+  },
+  newItem: (text) => ({ id: newItemId(), text, done: false }),
+};
+
+// ───────────── 마감 알림 ─────────────
+// 서버가 없으므로 두 가지 방법:
+//  1) 앱을 열 때(그리고 설치한 앱은 기기가 허락하면 하루 한 번 백그라운드에서) 북마크한 공모전 D-3·D-1·D-day 알림
+//  2) 북마크 마감일을 캘린더 파일(.ics)로 내보내 휴대폰 캘린더 알림 쓰기 — 가장 확실함
+const DEFAULT_REMINDERS = { enabled: false, days: [3, 1, 0], notified: {} };
+const getReminders = () => ({ ...DEFAULT_REMINDERS, ...(read(KEYS.reminders, {}) || {}) });
+const REMINDER_CACHE = 'contestmate-reminders';
+
+const dueReminders = (items, settings) => items
+  .filter((c) => !c.is_applied && c.dday !== null && settings.days.includes(c.dday))
+  .filter((c) => !settings.notified[`${c.id}:${c.end_date}:${c.dday}`]);
+
+const reminderText = (c) => {
+  const when = c.dday === 0 ? '오늘 마감' : `마감 ${c.dday}일 전`;
+  return { title: `${when} · ${c.title}`, body: `${c.end_date.replace(/-/g, '.')}${c.end_time ? ` ${c.end_time}` : ''} 마감${c.organizer ? ` · ${c.organizer}` : ''}` };
+};
+
+export const reminderApi = {
+  supported: () => typeof window !== 'undefined' && 'Notification' in window && 'serviceWorker' in navigator,
+  permission: () => (typeof Notification === 'undefined' ? 'unsupported' : Notification.permission),
+  getSettings: () => {
+    const { enabled, days } = getReminders();
+    return { enabled, days };
+  },
+  setSettings: async (patch) => {
+    const next = { ...getReminders(), ...patch };
+    write(KEYS.reminders, next);
+    await reminderApi.syncToWorker();
+    return next;
+  },
+  // 브라우저 알림 권한 요청 (버튼을 눌렀을 때만 호출)
+  requestPermission: async () => {
+    if (!reminderApi.supported()) return 'unsupported';
+    const p = await Notification.requestPermission();
+    if (p === 'granted') {
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        // 설치한 앱(Chrome·Edge)에서만 되는 하루 한 번 백그라운드 확인. 안 되면 조용히 넘어감
+        if ('periodicSync' in reg) await reg.periodicSync.register('deadline-check', { minInterval: 12 * 60 * 60 * 1000 });
+      } catch {}
+    }
+    return p;
+  },
+  // 앱을 열 때 호출: 오늘 알려야 할 마감을 알림으로 띄움
+  checkNow: async () => {
+    const settings = getReminders();
+    await reminderApi.syncToWorker();
+    if (!settings.enabled || reminderApi.permission() !== 'granted') return [];
+    const data = await loadData();
+    const state = userState();
+    // 서비스 워커가 백그라운드에서 이미 보낸 알림은 다시 보내지 않음
+    const cache = await caches.open(REMINDER_CACHE);
+    const sentRes = await cache.match('/__reminders-sent.json');
+    const swSent = sentRes ? await sentRes.json() : {};
+    Object.assign(settings.notified, swSent);
+    const due = dueReminders(resolveMine(data, state.bookmarks, state), settings);
+    if (!due.length) return [];
+    const reg = await navigator.serviceWorker.ready;
+    for (const c of due) {
+      const { title, body } = reminderText(c);
+      await reg.showNotification(title, { body, tag: `deadline-${c.id}`, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', data: { url: '/bookmarks' } });
+      settings.notified[`${c.id}:${c.end_date}:${c.dday}`] = new Date().toISOString().slice(0, 10);
+    }
+    // 오래된 알림 기록 정리 (30일)
+    const cutoff = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+    Object.keys(settings.notified).forEach((k) => { if (settings.notified[k] < cutoff) delete settings.notified[k]; });
+    write(KEYS.reminders, settings);
+    await cache.put('/__reminders-sent.json', new Response(JSON.stringify(settings.notified)));
+    return due;
+  },
+  // 서비스 워커가 백그라운드에서 읽을 수 있게 북마크 마감 목록을 캐시에 둠
+  syncToWorker: async () => {
+    try {
+      if (!('caches' in window)) return;
+      const settings = getReminders();
+      const data = await loadData();
+      const state = userState();
+      const list = settings.enabled
+        ? resolveMine(data, state.bookmarks, state)
+          .filter((c) => !c.is_applied && c.end_date)
+          .map((c) => ({ id: c.id, title: c.title, end_date: c.end_date, end_time: c.end_time || null, organizer: c.organizer || null }))
+        : [];
+      const cache = await caches.open(REMINDER_CACHE);
+      await cache.put('/__reminders.json', new Response(JSON.stringify({ days: settings.days, items: list }), { headers: { 'content-type': 'application/json' } }));
+    } catch {}
+  },
+  // 북마크한 공모전 마감일을 캘린더 파일로 (휴대폰·구글 캘린더에 가져오면 거기서 알림)
+  exportIcs: async () => {
+    const data = await loadData();
+    const state = userState();
+    const items = resolveMine(data, state.bookmarks, state).filter((c) => !c.is_applied && c.end_date && c.dday !== null && c.dday >= 0);
+    const esc = (t) => String(t || '').replace(/[\;,]/g, (m) => `\\${m}`).replace(/\n/g, '\\n');
+    const ymd = (d) => d.replace(/-/g, '');
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//ContestMate//KO', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:ContestMate 마감',
+      // 한국 시간대 정의 (서머타임 없음) — Outlook 등도 마감 시각을 바르게 읽게
+      'BEGIN:VTIMEZONE', 'TZID:Asia/Seoul', 'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:+0900', 'TZOFFSETTO:+0900', 'TZNAME:KST', 'END:STANDARD', 'END:VTIMEZONE'];
+    items.forEach((c) => {
+      const next = new Date(`${c.end_date}T00:00:00Z`);
+      next.setUTCDate(next.getUTCDate() + 1);
+      const url = c.sources?.[0]?.url || c.source_url || '';
+      lines.push('BEGIN:VEVENT', `UID:${c.id}@contestmate`, `DTSTAMP:${stamp}`);
+      if (c.end_time) {
+        // 마감 시각을 알면 그 시각에 (한국 시간)
+        lines.push(`DTSTART;TZID=Asia/Seoul:${ymd(c.end_date)}T${c.end_time.replace(':', '')}00`, `DTEND;TZID=Asia/Seoul:${ymd(c.end_date)}T${c.end_time.replace(':', '')}00`);
+      } else {
+        lines.push(`DTSTART;VALUE=DATE:${ymd(c.end_date)}`, `DTEND;VALUE=DATE:${next.toISOString().slice(0, 10).replace(/-/g, '')}`);
+      }
+      lines.push(`SUMMARY:${esc(`[마감] ${c.title}`)}`, `DESCRIPTION:${esc(`${c.organizer || ''}\n${url}`)}`);
+      if (url) lines.push(`URL:${url}`);
+      [3, 1].forEach((d) => lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(`마감 ${d}일 전 · ${c.title}`)}`, `TRIGGER:-P${d}D`, 'END:VALARM'));
+      lines.push('END:VEVENT');
+    });
+    lines.push('END:VCALENDAR');
+    return { text: lines.join('\r\n'), count: items.length };
   },
 };

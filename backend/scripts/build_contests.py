@@ -165,6 +165,11 @@ def merge(group):
     if ends:
         top = max(ends.values())
         main["end_date"] = next(g["end_date"] for g in group if ends.get(g["end_date"]) == top)
+    # 마감 시각: 고른 마감일과 날짜가 같은 곳 중 시각을 알려 준 첫 사이트 것
+    main["end_time"] = next((g.get("end_time") for g in group
+                             if g.get("end_time") and g.get("end_date") == main.get("end_date")), None)
+    # 요강 위험 표시: 어느 사이트에서든 찾은 것은 모두 모음
+    main["flags"] = sorted({f for g in group for f in (g.get("flags") or [])})
     kinds = Counter(g["kind"] for g in group)
     main["kind"] = "공모전" if kinds.get("공모전") else main["kind"]
     if main.get("category") == "기타":

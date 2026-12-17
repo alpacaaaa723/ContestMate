@@ -104,6 +104,43 @@ def parse_period(text: str) -> tuple[Optional[str], Optional[str]]:
     return start, end
 
 
+# ── 요강 위험 표시 ──
+# 요강 원문에서 참가 전에 꼭 알아야 할 조건을 찾음. 문장 단위로 보고, 찾은 것만 표시(없다고 단정하지 않음)
+RISK_RULES = [
+    ("ai_banned", [
+        r"(생성형\s*AI|생성형\s*인공지능|AI\s*(툴|도구|프로그램)?|인공지능)[^.\n]{0,40}(금지|불가|제한|제외|허용하지|허용되지|사용할\s*수\s*없|활용할\s*수\s*없|실격|취소)",
+        r"(금지|불가)[^.\n]{0,15}(생성형\s*AI|생성형\s*인공지능)",
+    ]),
+    ("rights_to_host", [
+        r"(저작권|저작재산권|지식재산권|소유권|판권|모든\s*권리)[^.\n]{0,40}(주최|주관|귀속|양도|이전)",
+    ]),
+    ("unpublished_only", [
+        r"미발표|미공개\s*(작|창작)|발표되지\s*않은|타\s*(공모전|대회)[^.\n]{0,20}(수상|입상)",
+    ]),
+    ("no_return", [r"반환(하지|되지|\s*불가|\s*안)"]),
+    ("one_entry", [
+        r"중복\s*(응모|지원|접수|제출|참가)[^.\n]{0,10}(불가|금지|제한|안\s*됨)",
+        r"1\s*인(당)?\s*1\s*(작품|건|편|점|개)",
+    ]),
+]
+
+
+# 찾은 문장 바로 뒤나 안에 이런 말이 있으면 반대 뜻("제한 없음", "AI가 아닌 경우 제외")이라 뺌
+NEGATE = re.compile(r"제한\s*(없|않)|없이|아닌|않는|않은\s*경우|사용\s*가능|활용\s*가능|필수")
+
+
+def detect_flags(text: str) -> List[str]:
+    if not text:
+        return []
+    out = []
+    for code, pats in RISK_RULES:
+        for p in pats:
+            if any(not NEGATE.search(text[m.start():m.end() + 6]) for m in re.finditer(p, text, re.I)):
+                out.append(code)
+                break
+    return out
+
+
 def make_item(**kw) -> Dict[str, Any]:
     """수집기 공통 출력 형식"""
     title = re.sub(r"\s+", " ", (kw.get("title") or "").replace("﻿", "")).strip()
@@ -119,11 +156,15 @@ def make_item(**kw) -> Dict[str, Any]:
         "prize": (kw.get("prize") or "").strip() or None,
         "start_date": kw.get("start_date"),
         "end_date": kw.get("end_date"),
+        # 마감 시각(HH:MM). 사이트가 알려 줄 때만 넣음
+        "end_time": kw.get("end_time"),
         "source": kw["source"],
         "source_url": kw["source_url"],
         "homepage_url": kw.get("homepage_url"),
         "thumbnail_url": kw.get("thumbnail_url"),
         "views": kw.get("views"),
+        # 요강 전문이 있으면 그걸로, 없으면 제목·설명으로 찾음
+        "flags": detect_flags(kw.get("full_text") or f"{title}\n{kw.get('description') or ''}"),
     }
     return item
 

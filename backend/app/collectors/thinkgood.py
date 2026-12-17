@@ -19,12 +19,20 @@ class ThinkgoodCollector(BaseCollector):
     def __init__(self):
         super().__init__(source_name="씽굿", base_url="https://www.thinkcontest.com")
 
-    def _summary(self, html: str) -> str:
+    def _text(self, html: str) -> str:
         if not html:
             return ""
         text = BeautifulSoup(html, "html.parser").get_text("\n", strip=True)
-        text = re.sub(r"\n{2,}", "\n", text)
-        return text[:600]
+        return re.sub(r"\n{2,}", "\n", text)
+
+    def _summary(self, html: str) -> str:
+        return self._text(html)[:600]
+
+    @staticmethod
+    def _time(dt: str):
+        """'2027-05-31 23:59:00.0' → '23:59'. 00:00은 시각을 안 적은 것으로 봄."""
+        m = re.search(r"\s(\d{2}):(\d{2})", dt or "")
+        return f"{m.group(1)}:{m.group(2)}" if m and m.group(0).strip() != "00:00" else None
 
     async def collect(self, limit: int = 400) -> List[Dict[str, Any]]:
         results: List[Dict[str, Any]] = []
@@ -72,8 +80,10 @@ class ThinkgoodCollector(BaseCollector):
                     target_type=qual,
                     prize=r.get("prize_money"),
                     description=self._summary(r.get("competition_syllabus")),
+                    full_text=f"{title}\n{qual}\n{self._text(r.get('competition_syllabus'))}",
                     start_date=(r.get("accept_dt") or "")[:10] or None,
                     end_date=end,
+                    end_time=self._time(r.get("finish_dt")),
                     source=self.source_name,
                     source_url=self.VIEW.format(reg=r.get("reg_type") or "contest", pk=pk),
                     homepage_url=(r.get("hompage_url") or "").split("?utm_")[0] or None,

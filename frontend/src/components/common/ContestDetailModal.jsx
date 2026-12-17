@@ -4,8 +4,16 @@ import DDayBadge from './DDayBadge';
 import SourceLinks from './SourceLinks';
 import { bookmarkApi, applicationApi } from '../../services/api';
 import { matchTags } from '../../utils/matchTags';
+import { RiskSection } from './RiskFlags';
+import Checklist from './Checklist';
 
-const ContestDetailModal = ({ contest, isOpen, onClose, onBookmarkChanged, onApplicationChanged }) => {
+const RESULTS = [
+  ['pending', '결과 대기'],
+  ['won', '입상'],
+  ['lost', '미선정'],
+];
+
+const ContestDetailModal = ({ contest, isOpen, onClose, onBookmarkChanged, onApplicationChanged, onChecklistChanged }) => {
   const [isBookmarked, setIsBookmarked] = useState(Boolean(contest?.is_bookmarked));
   const [isApplied, setIsApplied] = useState(Boolean(contest?.is_applied));
   const [appliedAt, setAppliedAt] = useState(contest?.applied_at || null);
@@ -13,6 +21,8 @@ const ContestDetailModal = ({ contest, isOpen, onClose, onBookmarkChanged, onApp
   const [memoSaved, setMemoSaved] = useState(false);
   const [bookmarkLoading, setBookmarkLoading] = useState(false);
   const [appLoading, setAppLoading] = useState(false);
+  const [announceDate, setAnnounceDate] = useState(contest?.announce_date || '');
+  const [result, setResult] = useState(contest?.result || 'pending');
 
   useEffect(() => {
     setIsBookmarked(Boolean(contest?.is_bookmarked));
@@ -20,7 +30,9 @@ const ContestDetailModal = ({ contest, isOpen, onClose, onBookmarkChanged, onApp
     setAppliedAt(contest?.applied_at || null);
     setMemo(contest?.application_memo || '');
     setMemoSaved(false);
-  }, [contest?.is_bookmarked, contest?.is_applied, contest?.applied_at, contest?.application_memo, contest?.id]);
+    setAnnounceDate(contest?.announce_date || '');
+    setResult(contest?.result || 'pending');
+  }, [contest?.announce_date, contest?.result, contest?.is_bookmarked, contest?.is_applied, contest?.applied_at, contest?.application_memo, contest?.id]);
 
   if (!isOpen || !contest) return null;
 
@@ -78,6 +90,15 @@ const ContestDetailModal = ({ contest, isOpen, onClose, onBookmarkChanged, onApp
     }
   };
 
+  // 발표일·결과는 바꾸는 즉시 저장
+  const saveResult = async (patch) => {
+    if (!contest?.id) return;
+    if ('announce_date' in patch) setAnnounceDate(patch.announce_date || '');
+    if ('result' in patch) setResult(patch.result);
+    await applicationApi.updateResult(contest.id, patch);
+    if (onApplicationChanged) onApplicationChanged(contest.id, true);
+  };
+
   const formatAppliedDate = (iso) => {
     if (!iso) return '';
     try {
@@ -98,7 +119,7 @@ const ContestDetailModal = ({ contest, isOpen, onClose, onBookmarkChanged, onApp
     {
       label: '접수 기간',
       value: contest.end_date
-        ? `${contest.start_date ? `${contest.start_date.replace(/-/g, '.')} ~ ` : '~ '}${contest.end_date.replace(/-/g, '.')}`
+        ? `${contest.start_date ? `${contest.start_date.replace(/-/g, '.')} ~ ` : '~ '}${contest.end_date.replace(/-/g, '.')}${contest.end_time ? ` ${contest.end_time}` : ''}`
         : '원문에서 확인',
     },
     { label: '참가 대상', value: contest.target_type || '원문 확인' },
@@ -159,8 +180,36 @@ const ContestDetailModal = ({ contest, isOpen, onClose, onBookmarkChanged, onApp
                   {memoSaved ? '저장됨' : '메모 저장'}
                 </button>
               </div>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
+                <label className="flex items-center gap-2 text-xs text-emerald-800 shrink-0">
+                  발표일
+                  <input
+                    type="date"
+                    value={announceDate}
+                    onChange={(e) => saveResult({ announce_date: e.target.value || null })}
+                    className="input h-9 w-40 num"
+                    aria-label="발표 예정일"
+                  />
+                </label>
+                <div className="flex gap-1" role="group" aria-label="결과">
+                  {RESULTS.map(([v, label]) => (
+                    <button
+                      key={v}
+                      onClick={() => saveResult({ result: v })}
+                      aria-pressed={result === v}
+                      className={`btn btn-sm ${result === v
+                        ? v === 'won' ? 'bg-emerald-600 text-[#fff] hover:bg-emerald-700' : v === 'lost' ? 'bg-zinc-600 text-[#fff] hover:bg-zinc-700' : 'bg-zinc-900 text-[#fff] hover:bg-zinc-800'
+                        : 'btn-secondary'}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           )}
+
+          <RiskSection flags={contest.flags} />
 
           {/* 핵심 정보 */}
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
@@ -199,6 +248,8 @@ const ContestDetailModal = ({ contest, isOpen, onClose, onBookmarkChanged, onApp
               </a>
             )}
           </section>
+
+          {isBookmarked && <Checklist contestId={contest.id} onChange={onChecklistChanged} />}
 
           {contest.description && (
             <section>

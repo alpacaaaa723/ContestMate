@@ -1,6 +1,6 @@
 // ContestMate Service Worker - PWA Support
 // v2: 공모전 데이터(/data/)와 페이지 HTML은 '네트워크 우선' → 새 배포·새 데이터가 바로 보임
-const CACHE_NAME = 'contestmate-cache-v4'; // v4: 예전 배포의 JS/CSS를 지워 저장 용량이 계속 늘지 않게 함
+const CACHE_NAME = 'contestmate-cache-v5'; // v5: 마감 알림(백그라운드 확인)
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -20,7 +20,7 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((names) => Promise.all(names.filter((n) => n !== CACHE_NAME).map((n) => caches.delete(n))))
+    caches.keys().then((names) => Promise.all(names.filter((n) => n !== CACHE_NAME && n !== REMINDER_CACHE).map((n) => caches.delete(n))))
   );
   self.clients.claim();
 });
@@ -84,5 +84,51 @@ self.addEventListener('fetch', (event) => {
   // 빌드된 JS/CSS/아이콘은 파일명이 바뀌므로 캐시 우선
   event.respondWith(
     caches.match(event.request).then((cached) => cached || networkFirst(event.request))
+  );
+});
+
+// ───────────── 마감 알림 ─────────────
+// 앱이 /__reminders.json(별도 캐시)에 북마크 마감 목록을 넣어 둠. 설치한 앱에서 기기가 허락하면
+// 하루 한두 번 periodicsync로 깨어나 D-3·D-1·D-day 알림을 띄움. 같은 알림은 한 번만.
+const REMINDER_CACHE = 'contestmate-reminders';
+const kstToday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+const ddayOf = (end) => Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${kstToday()}T00:00:00Z`)) / 86400000);
+
+const checkDeadlines = async () => {
+  const cache = await caches.open(REMINDER_CACHE);
+  const res = await cache.match('/__reminders.json');
+  if (!res) return;
+  const { days = [3, 1, 0], items = [] } = await res.json();
+  const sentRes = await cache.match('/__reminders-sent.json');
+  const sent = sentRes ? await sentRes.json() : {};
+  for (const c of items) {
+    const d = ddayOf(c.end_date);
+    const key = `${c.id}:${c.end_date}:${d}`;
+    if (!days.includes(d) || sent[key]) continue;
+    await self.registration.showNotification(`${d === 0 ? '오늘 마감' : `마감 ${d}일 전`} · ${c.title}`, {
+      body: `${c.end_date.replace(/-/g, '.')}${c.end_time ? ` ${c.end_time}` : ''} 마감${c.organizer ? ` · ${c.organizer}` : ''}`,
+      tag: `deadline-${c.id}`,
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      data: { url: '/bookmarks' },
+    });
+    sent[key] = kstToday();
+  }
+  await cache.put('/__reminders-sent.json', new Response(JSON.stringify(sent)));
+};
+
+self.addEventListener('periodicsync', (event) => {
+  if (event.tag === 'deadline-check') event.waitUntil(checkDeadlines().catch(() => {}));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || '/';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      const win = list.find((c) => 'focus' in c);
+      if (win) return win.navigate(url).then((w) => (w || win).focus());
+      return self.clients.openWindow(url);
+    })
   );
 });

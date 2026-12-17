@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { CircleCheck, Bookmark, ArrowRight, ArrowUpRight, Search, Trash2, Save } from 'lucide-react';
-import { applicationApi } from '../services/api';
+import { applicationApi, calcDday } from '../services/api';
 import ContestDetailModal from '../components/common/ContestDetailModal';
 import DDayBadge from '../components/common/DDayBadge';
 
@@ -110,9 +110,17 @@ const ApplicationsPage = () => {
 
   const summary = [
     { label: '총 접수 완료', value: applications.length },
-    { label: '진행 중 · 결과 대기', value: activeCount },
-    { label: '접수 기간 종료', value: closedCount },
+    { label: '결과 대기', value: applications.filter((c) => (c.result || 'pending') === 'pending').length },
+    { label: '입상', value: applications.filter((c) => c.result === 'won').length },
   ];
+
+  // 발표일·결과는 바꾸는 즉시 저장하고 목록에도 바로 반영
+  const handleResult = async (id, patch) => {
+    await applicationApi.updateResult(id, patch);
+    setApplications((list) => list.map((c) => (c.id === id
+      ? { ...c, ...patch, announce_dday: 'announce_date' in patch ? (patch.announce_date ? calcDday(patch.announce_date) : null) : c.announce_dday }
+      : c)));
+  };
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -190,7 +198,17 @@ const ApplicationsPage = () => {
             >
               <div className="flex items-center justify-between gap-2 mb-3">
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <DDayBadge dday={contest.dday} />
+                  {contest.result === 'won' ? (
+                    <span className="badge bg-emerald-600 text-[#fff]">입상</span>
+                  ) : contest.result === 'lost' ? (
+                    <span className="badge badge-neutral">미선정</span>
+                  ) : contest.announce_dday !== null && contest.announce_dday !== undefined && contest.announce_dday >= 0 ? (
+                    <span className={`badge num ${contest.announce_dday <= 3 ? 'bg-accent-100 text-accent-700' : 'badge-outline'}`}>
+                      발표 {contest.announce_dday === 0 ? '오늘' : `D-${contest.announce_dday}`}
+                    </span>
+                  ) : (
+                    <DDayBadge dday={contest.dday} />
+                  )}
                   {contest.category && <span className="badge badge-neutral">{contest.category}</span>}
                 </div>
                 <button
@@ -214,11 +232,38 @@ const ApplicationsPage = () => {
               <dl className="mt-4 grid grid-cols-2 gap-3 text-[13px] num">
                 <div>
                   <dt className="text-xs text-zinc-400">마감</dt>
-                  <dd className="text-zinc-700 mt-0.5">{contest.end_date ? contest.end_date.replace(/-/g, '.') : '미확인'}</dd>
+                  <dd className="text-zinc-700 mt-0.5">{contest.end_date ? `${contest.end_date.replace(/-/g, '.')}${contest.end_time ? ` ${contest.end_time}` : ''}` : '미확인'}</dd>
                 </div>
                 <div>
                   <dt className="text-xs text-zinc-400">접수한 날</dt>
                   <dd className="text-emerald-700 font-medium mt-0.5">{formatDate(contest.applied_at)}</dd>
+                </div>
+                <div onClick={(e) => e.stopPropagation()}>
+                  <dt className="text-xs text-zinc-400">발표일</dt>
+                  <dd className="mt-0.5">
+                    <input
+                      type="date"
+                      value={contest.announce_date || ''}
+                      onChange={(e) => handleResult(contest.id, { announce_date: e.target.value || null })}
+                      className="input h-8 px-2 text-xs w-full num"
+                      aria-label="발표 예정일"
+                    />
+                  </dd>
+                </div>
+                <div onClick={(e) => e.stopPropagation()}>
+                  <dt className="text-xs text-zinc-400">결과</dt>
+                  <dd className="mt-0.5">
+                    <select
+                      value={contest.result || 'pending'}
+                      onChange={(e) => handleResult(contest.id, { result: e.target.value })}
+                      className="input h-8 px-2 text-xs w-full"
+                      aria-label="결과"
+                    >
+                      <option value="pending">결과 대기</option>
+                      <option value="won">입상</option>
+                      <option value="lost">미선정</option>
+                    </select>
+                  </dd>
                 </div>
               </dl>
 

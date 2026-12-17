@@ -5,12 +5,14 @@ import { bookmarkApi } from '../services/api';
 import ContestCard from '../components/common/ContestCard';
 import ContestGrid, { ContestGridSkeleton, ViewModeToggle } from '../components/common/ContestGrid';
 import ContestDetailModal from '../components/common/ContestDetailModal';
+import ReminderPanel from '../components/common/ReminderPanel';
 
 const BookmarksPage = () => {
   const [bookmarks, setBookmarks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedContest, setSelectedContest] = useState(null);
   const [applyFilter, setApplyFilter] = useState('all'); // all | pending | applied
+  const [, setChecklistTick] = useState(0); // 체크리스트를 바꾸면 카드 진행도를 다시 그림
 
   const fetchBookmarks = async () => {
     try {
@@ -76,6 +78,8 @@ const BookmarksPage = () => {
         </div>
       </div>
 
+      {normalizedBookmarks.length > 0 && <ReminderPanel />}
+
       {normalizedBookmarks.length > 0 && (
         <div className="flex items-center justify-between gap-2">
         <div className="segment num">
@@ -137,6 +141,7 @@ const BookmarksPage = () => {
         onClose={() => setSelectedContest(null)}
         onBookmarkChanged={fetchBookmarks}
         onApplicationChanged={fetchBookmarks}
+        onChecklistChanged={() => setChecklistTick((t) => t + 1)}
       />
     </div>
   );

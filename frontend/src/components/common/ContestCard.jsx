@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Bookmark, ArrowUpRight, CircleCheck, EyeOff, Eye } from 'lucide-react';
 import DDayBadge, { ddayTone } from './DDayBadge';
 import { SourcePopover, SOURCE_DOT } from './SourceLinks';
-import { bookmarkApi, applicationApi, hiddenApi } from '../../services/api';
+import { bookmarkApi, applicationApi, hiddenApi, checklistApi } from '../../services/api';
+import { RiskBadges } from './RiskFlags';
 import { matchTags } from '../../utils/matchTags';
 import { useContestLayout } from './ContestGrid';
 
@@ -90,7 +91,14 @@ const ContestCard = ({ contest, onSelect, onBookmarkChanged, onApplicationChange
     </>
   );
 
-  const deadline = contest.end_date ? contest.end_date.replace(/-/g, '.') : '미확인';
+  const deadline = contest.end_date ? `${contest.end_date.replace(/-/g, '.')}${contest.end_time ? ` ${contest.end_time}` : ''}` : '미확인';
+  // 북마크한 공모전만 제출 체크리스트 진행도 표시 (손댄 적 있을 때만)
+  const progress = isBookmarked ? checklistApi.progress(contest.id) : null;
+  const progressBadge = progress && (
+    <span className={`badge ${progress.done === progress.total ? 'bg-emerald-50 text-emerald-700' : 'badge-neutral'} num`} title="제출 체크리스트">
+      체크 {progress.done}/{progress.total}
+    </span>
+  );
 
   // ── 포스터 보기: 세로(3:4) 포스터 + 아래 제목 (유튜브 썸네일처럼) ──
   if (layout === 'poster') {
@@ -186,6 +194,12 @@ const ContestCard = ({ contest, onSelect, onBookmarkChanged, onApplicationChange
               {contest.prize && <span className="text-zinc-300"> · </span>}
               마감 {deadline}
             </p>
+            {((contest.flags || []).length > 0 || progressBadge) && (
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {progressBadge}
+                <RiskBadges flags={contest.flags} max={1} />
+              </div>
+            )}
           </div>
         </div>
       </article>
@@ -212,6 +226,8 @@ const ContestCard = ({ contest, onSelect, onBookmarkChanged, onApplicationChange
             <span className="truncate">{contest.title}</span>
             {contest.is_new && <span className="shrink-0 text-[10px] font-semibold text-rose-500 tracking-wide">NEW</span>}
             {isApplied && <span className="hidden sm:inline-flex badge bg-emerald-50 text-emerald-700 shrink-0">접수 완료</span>}
+            {progressBadge && <span className="hidden sm:inline-flex shrink-0">{progressBadge}</span>}
+            {(contest.flags || []).length > 0 && <span className="hidden sm:inline-flex shrink-0"><RiskBadges flags={contest.flags} max={1} /></span>}
           </h3>
           <p className="mt-0.5 text-[12px] text-zinc-500 truncate">
             {contest.organizer || contest.category}
@@ -321,6 +337,13 @@ const ContestCard = ({ contest, onSelect, onBookmarkChanged, onApplicationChange
               ))}
             </>
           )}
+        </div>
+      )}
+
+      {((contest.flags || []).length > 0 || progressBadge) && (
+        <div className="mt-2 flex items-center gap-1.5 flex-wrap">
+          {progressBadge}
+          <RiskBadges flags={contest.flags} />
         </div>
       )}
 
