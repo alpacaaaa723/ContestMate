@@ -68,7 +68,7 @@ const getHidden = () => {
 const setHidden = (ids) => write(KEYS.hidden, Array.from(new Set(ids.map(String))));
 
 const SNAPSHOT_FIELDS = ['id', 'title', 'organizer', 'category', 'kind', 'target_type', 'prize',
-  'start_date', 'end_date', 'source', 'source_url', 'sources', 'homepage_url', 'date_unverified'];
+  'start_date', 'end_date', 'source', 'source_url', 'sources', 'homepage_url', 'thumbnail_url', 'date_unverified'];
 const toSnapshot = (c) => Object.fromEntries(SNAPSHOT_FIELDS.filter((k) => c[k] != null).map((k) => [k, c[k]]));
 
 // ───────────── 날짜 ─────────────
@@ -186,14 +186,24 @@ const userState = () => ({ bookmarks: getBookmarkIds(), apps: getApps(), hidden:
 // 내 기록에 있는 공모전: 최신 데이터 → 없으면 스냅샷
 const resolveMine = (data, ids, state) => {
   const snaps = getSnapshots();
-  return ids
+  let snapsChanged = false;
+  const out = ids
     .map((id) => {
       const live = data.byId.get(id);
-      if (live) return enrich(live, state);
+      if (live) {
+        // 예전 사본에는 포스터가 없었음: 목록에 있는 동안 채워 둬야 마감 뒤에도 포스터가 남음
+        if (snaps[id] && live.thumbnail_url && snaps[id].thumbnail_url !== live.thumbnail_url) {
+          snaps[id] = toSnapshot(live);
+          snapsChanged = true;
+        }
+        return enrich(live, state);
+      }
       const snap = snaps[id];
       return snap ? { ...enrich({ ...snap, id }, state), is_archived: true } : null;
     })
     .filter(Boolean);
+  if (snapsChanged) setSnapshots(snaps);
+  return out;
 };
 
 // ───────────── 맞춤 점수 ─────────────

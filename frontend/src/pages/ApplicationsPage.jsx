@@ -5,6 +5,29 @@ import { applicationApi } from '../services/api';
 import ContestDetailModal from '../components/common/ContestDetailModal';
 import DDayBadge from '../components/common/DDayBadge';
 
+// 접수한 공모전 포스터 (없거나 못 불러오면 분야 글자를 넣은 빈 칸)
+const Poster = ({ contest }) => {
+  const [failed, setFailed] = useState(false);
+  const show = contest.thumbnail_url && !failed;
+  return (
+    <div className="w-16 sm:w-[72px] aspect-[3/4] shrink-0 rounded-lg overflow-hidden bg-zinc-100 border border-zinc-200/80 flex items-center justify-center">
+      {show ? (
+        <img
+          src={contest.thumbnail_url}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => setFailed(true)}
+          className="w-full h-full object-cover object-top"
+        />
+      ) : (
+        <span className="text-[11px] font-medium text-zinc-400 px-1 text-center break-all">{contest.category || '공모전'}</span>
+      )}
+    </div>
+  );
+};
+
 const ApplicationsPage = () => {
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -180,8 +203,13 @@ const ApplicationsPage = () => {
                 </button>
               </div>
 
-              <h3 className="font-semibold text-zinc-900 text-[15px] leading-[1.45] tracking-snug line-clamp-2">{contest.title}</h3>
-              {contest.organizer && <p className="mt-1 text-[13px] text-zinc-500 truncate">{contest.organizer}</p>}
+              <div className="flex gap-3.5">
+                <Poster contest={contest} />
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-semibold text-zinc-900 text-[15px] leading-[1.45] tracking-snug line-clamp-3">{contest.title}</h3>
+                  {contest.organizer && <p className="mt-1 text-[13px] text-zinc-500 truncate">{contest.organizer}</p>}
+                </div>
+              </div>
 
               <dl className="mt-4 grid grid-cols-2 gap-3 text-[13px] num">
                 <div>
