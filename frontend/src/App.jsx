@@ -6,8 +6,9 @@ import DashboardPage from './pages/DashboardPage';
 import ContestListPage from './pages/ContestListPage';
 const CalendarPage = lazy(() => import('./pages/CalendarPage'));
 import BookmarksPage from './pages/BookmarksPage';
-import ApplicationsPage from './pages/ApplicationsPage';
-import PreferencesPage from './pages/PreferencesPage';
+// 자주 열지 않는 화면은 열 때 받음
+const ApplicationsPage = lazy(() => import('./pages/ApplicationsPage'));
+const PreferencesPage = lazy(() => import('./pages/PreferencesPage'));
 import InstallPrompt from './components/common/InstallPrompt';
 import BottomNav from './components/common/BottomNav';
 

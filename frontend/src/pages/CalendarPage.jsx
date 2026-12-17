@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
-import timeGridPlugin from '@fullcalendar/timegrid';
 import interactionPlugin from '@fullcalendar/interaction';
 import { X } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
@@ -142,12 +141,12 @@ const CalendarPage = () => {
 
         <FullCalendar
           ref={calendarRef}
-          plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
+          plugins={[dayGridPlugin, interactionPlugin]}
           initialView="dayGridMonth"
           headerToolbar={{
             left: 'prev,today,next',
             center: 'title',
-            right: 'dayGridMonth,timeGridWeek,timeGridDay'
+            right: 'dayGridMonth,dayGridWeek,dayGridDay'
           }}
           buttonText={{
             today: '오늘',
@@ -160,6 +159,8 @@ const CalendarPage = () => {
           dateClick={handleDateClick}
           locale="ko"
           dayMaxEvents={3}
+          // 주간·일간은 칸이 넉넉하니 그날 마감을 모두 보여 줌
+          views={{ dayGridWeek: { dayMaxEvents: false }, dayGridDay: { dayMaxEvents: false } }}
           height="auto"
           displayEventTime={false}
         />

@@ -164,10 +164,14 @@ const isNew = (c) => {
 const enrich = (c, state) => {
   const id = String(c.id);
   const app = state.apps[id];
+  // 데이터 파일에는 출처가 sources 목록에만 있음: 대표 출처(source·source_url)는 첫 번째 것으로 채움
+  const sources = c.sources?.length ? c.sources : [{ name: c.source, url: c.source_url }];
   return {
     ...c,
     id,
-    sources: c.sources?.length ? c.sources : [{ name: c.source, url: c.source_url }],
+    sources,
+    source: sources[0]?.name,
+    source_url: sources[0]?.url,
     dday: calcDday(c.end_date),
     is_new: isNew(c),
     is_bookmarked: state.bookmarks.includes(id),

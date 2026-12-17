@@ -182,6 +182,108 @@ def merge(group):
     return main
 
 
+# ───────────────────────── 포스터 크기 줄이기 ─────────────────────────
+# 링커리어 원본 포스터는 한 장에 600KB가 넘기도 함. 이미지 서버가 ?d=가로x세로 로
+# 줄인 그림을 주므로, 카드(3:4, 화면에서 최대 약 360x480)를 채우는 크기로 요청함.
+# 이 서버는 비율을 지키지 않고 늘이기 때문에 원본 비율을 파일 앞부분에서 읽어 맞춤.
+POSTER_BOX = (360, 480)
+LINKAREER_ID = re.compile(r"^https://(?:api\.linkareer\.com/attachments|media-cdn\.linkareer\.com/activity_manager/thumbnail)/(\d+)")
+
+
+def image_size(b: bytes):
+    """PNG·JPEG·GIF·WebP 파일 앞부분에서 (가로, 세로)를 읽음. 모르면 None."""
+    import struct
+    if b[:8] == b"\x89PNG\r\n\x1a\n" and len(b) >= 24:
+        return struct.unpack(">II", b[16:24])
+    if b[:6] in (b"GIF87a", b"GIF89a") and len(b) >= 10:
+        return struct.unpack("<HH", b[6:10])
+    if b[:4] == b"RIFF" and b[8:12] == b"WEBP" and len(b) >= 30:
+        tag = b[12:16]
+        if tag == b"VP8X":
+            return 1 + int.from_bytes(b[24:27], "little"), 1 + int.from_bytes(b[27:30], "little")
+        if tag == b"VP8 ":
+            w, h = struct.unpack("<HH", b[26:30])
+            return w & 0x3FFF, h & 0x3FFF
+        if tag == b"VP8L":
+            bits = int.from_bytes(b[21:25], "little")
+            return (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
+    if b[:2] == b"\xff\xd8":
+        i = 2
+        while i + 9 < len(b):
+            if b[i] != 0xFF:
+                i += 1
+                continue
+            marker = b[i + 1]
+            if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:
+                i += 2
+                continue
+            seg = struct.unpack(">H", b[i + 2:i + 4])[0]
+            if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                h, w = struct.unpack(">HH", b[i + 5:i + 9])
+                return w, h
+            i += 2 + seg
+    return None
+
+
+def poster_dims(w: int, h: int):
+    """카드 칸(POSTER_BOX)을 빈틈없이 채우는 가장 작은 크기. 원본이 더 작으면 원본 크기."""
+    bw, bh = POSTER_BOX
+    scale = min(1, max(bw / w, bh / h))
+    return max(1, round(w * scale)), max(1, round(h * scale))
+
+
+async def shrink_posters(items, prev_items):
+    import httpx
+
+    # 지난번에 이미 줄인 주소는 다시 받지 않음 (링커리어 이미지 번호 → 줄인 주소)
+    known = {}
+    for it in prev_items:
+        u = it.get("thumbnail_url") or ""
+        m = LINKAREER_ID.match(u)
+        if m and "?d=" in u:
+            known[m.group(1)] = u
+
+    todo = {}
+    for it in items:
+        m = LINKAREER_ID.match(it.get("thumbnail_url") or "")
+        if not m or "?d=" in it["thumbnail_url"]:
+            continue
+        if m.group(1) in known:
+            it["thumbnail_url"] = known[m.group(1)]
+        else:
+            todo.setdefault(m.group(1), []).append(it)
+    if not todo:
+        return 0
+
+    sem = asyncio.Semaphore(4)
+    async with httpx.AsyncClient(timeout=15, follow_redirects=True,
+                                 headers={"User-Agent": "Mozilla/5.0 (compatible; ContestMate)"}) as client:
+        async def one(pid):
+            base = f"https://media-cdn.linkareer.com/activity_manager/thumbnail/{pid}"
+            async with sem:
+                try:
+                    # 크기 정보는 파일 맨 앞에 있으므로 앞부분만 받음
+                    r = await client.get(base, headers={"Range": "bytes=0-65535"})
+                    if r.status_code not in (200, 206):
+                        return pid, None
+                    size = image_size(r.content[:65536])
+                except Exception:
+                    return pid, None
+                await asyncio.sleep(0.2)
+            if not size or not all(size):
+                return pid, None
+            d = poster_dims(*size)
+            return pid, f"{base}?d={d[0]}x{d[1]}"
+
+        done = 0
+        for pid, url in await asyncio.gather(*[one(p) for p in todo]):
+            if url:
+                done += 1
+                for it in todo[pid]:
+                    it["thumbnail_url"] = url
+    return done
+
+
 def new_id(url: str) -> str:
     return "c" + hashlib.sha1(url.encode("utf-8")).hexdigest()[:10]
 
@@ -253,6 +355,12 @@ def build(results):
             used.add(pid)
 
     merged.sort(key=lambda x: (x["end_date"] or "9999", x["title"]))
+    shrunk = asyncio.run(shrink_posters(merged, prev.get("items", [])))
+    print(f"포스터 크기 줄임: 새로 {shrunk}장")
+    for it in merged:
+        # 대표 출처는 sources[0]과 같으므로 파일에는 sources만 남김 (화면에서 다시 채움)
+        it.pop("source", None)
+        it.pop("source_url", None)
     source_counts = Counter(s["name"] for it in merged for s in it["sources"])
     return {
         "generated_at": now.isoformat(timespec="minutes"),
